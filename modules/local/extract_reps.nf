@@ -17,4 +17,9 @@ process EXTRACT_REPS {
     set -euo pipefail
     seqkit grep -f ${reps_ids} ${catalog_fasta} > votu_catalog.fa
     """
+
+    stub:
+    """
+    printf ">stub\\nACGT\\n" > votu_catalog.fa
+    """
 }

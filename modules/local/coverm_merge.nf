@@ -25,4 +25,9 @@ process COVERM_MERGE {
         --out-tpm   votu_tpm_matrix.tsv \\
         --out-long  votu_long.tsv
     """
+
+    stub:
+    """
+    touch votu_count_matrix.tsv votu_tpm_matrix.tsv votu_long.tsv
+    """
 }

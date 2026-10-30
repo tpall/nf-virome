@@ -29,4 +29,10 @@ process VOTU_CLUSTER {
         --out-clusters votu_clusters.tsv \\
         --out-reps votu_reps.txt
     """
+
+    stub:
+    """
+    printf "representative\\tmember\\nstub\\tstub\\n" > votu_clusters.tsv
+    echo stub > votu_reps.txt
+    """
 }

@@ -1,0 +1,27 @@
+Changes in component 'nf-core/pharokka/pharokka'
+'modules/nf-core/pharokka/pharokka/environment.yml' is unchanged
+'modules/nf-core/pharokka/pharokka/meta.yml' is unchanged
+Changes in 'pharokka/pharokka/main.nf':
+--- modules/nf-core/pharokka/pharokka/main.nf
++++ modules/nf-core/pharokka/pharokka/main.nf
+@@ -15,6 +15,7 @@
+     path pharokka_db
+ 
+     output:
++    tuple val(meta), path("${prefix}_pharokka/${prefix}.gff")                              , emit: gff
+     tuple val(meta), path("${prefix}_pharokka/${prefix}_cds_final_merged_output.tsv")      , emit: cds_final_merged_output
+     tuple val(meta), path("${prefix}_pharokka/${prefix}_cds_functions.tsv")                , emit: cds_functions
+     tuple val(meta), path("${prefix}_pharokka/${prefix}_length_gc_cds_density.tsv")        , emit: length_gc_cds_density
+@@ -47,6 +48,7 @@
+     """
+     mkdir -p ${prefix}_pharokka
+     touch ${prefix}_pharokka/${prefix}.gbk
++    touch ${prefix}_pharokka/${prefix}.gff
+     touch ${prefix}_pharokka/${prefix}.log
+     touch ${prefix}_pharokka/${prefix}_cds_final_merged_output.tsv
+     touch ${prefix}_pharokka/${prefix}_cds_functions.tsv
+
+'modules/nf-core/pharokka/pharokka/tests/main.nf.test.snap' is unchanged
+'modules/nf-core/pharokka/pharokka/tests/nextflow.config' is unchanged
+'modules/nf-core/pharokka/pharokka/tests/main.nf.test' is unchanged
+************************************************************
