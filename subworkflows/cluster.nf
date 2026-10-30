@@ -1,7 +1,7 @@
-include { CONCAT_FASTAS  } from '../modules/concat_fastas'
-include { SKANI_TRIANGLE } from '../modules/skani'
-include { VOTU_CLUSTER   } from '../modules/votu_cluster'
-include { EXTRACT_REPS   } from '../modules/extract_reps'
+include { CONCAT_FASTAS  } from '../modules/local/concat_fastas'
+include { SKANI_TRIANGLE } from '../modules/local/skani'
+include { VOTU_CLUSTER   } from '../modules/local/votu_cluster'
+include { EXTRACT_REPS   } from '../modules/local/extract_reps'
 
 workflow CLUSTER {
     take:

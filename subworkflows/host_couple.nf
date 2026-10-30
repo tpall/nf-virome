@@ -1,7 +1,7 @@
-include { MINCED          } from '../modules/minced'
-include { BUILD_SPACER_DB } from '../modules/build_spacer_db'
-include { BLAST_SPACERS   } from '../modules/blast_spacers'
-include { HOST_LINK       } from '../modules/host_link'
+include { MINCED          } from '../modules/local/minced'
+include { BUILD_SPACER_DB } from '../modules/local/build_spacer_db'
+include { BLAST_SPACERS   } from '../modules/local/blast_spacers'
+include { HOST_LINK       } from '../modules/local/host_link'
 
 workflow HOST_COUPLE {
     take:

@@ -1,4 +1,4 @@
-include { AMG_SUMMARY } from '../modules/amg_summary'
+include { AMG_SUMMARY } from '../modules/local/amg_summary'
 
 /*
  * Stage 4-summarize: join external DRAM-v annotations to per-sample CoverM

@@ -1,5 +1,5 @@
-include { COVERM       } from '../modules/coverm'
-include { COVERM_MERGE } from '../modules/coverm_merge'
+include { COVERM       } from '../modules/local/coverm'
+include { COVERM_MERGE } from '../modules/local/coverm_merge'
 
 workflow QUANTIFY {
     take:

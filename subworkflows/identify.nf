@@ -1,6 +1,6 @@
-include { GENOMAD }        from '../modules/genomad'
-include { CHECKV }         from '../modules/checkv'
-include { FILTER_VIRUSES } from '../modules/filter_viruses'
+include { GENOMAD }        from '../modules/local/genomad'
+include { CHECKV }         from '../modules/local/checkv'
+include { FILTER_VIRUSES } from '../modules/local/filter_viruses'
 
 workflow IDENTIFY {
     take:

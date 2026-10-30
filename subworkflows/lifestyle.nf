@@ -1,4 +1,4 @@
-include { PHATYP } from '../modules/phatyp'
+include { PHATYP } from '../modules/local/phatyp'
 
 /*
  * Stage 5 (LIFESTYLE): predict temperate vs virulent lifestyle for the vOTU

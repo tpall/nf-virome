@@ -1,4 +1,4 @@
-include { IPHOP_PREDICT } from '../modules/iphop_predict'
+include { IPHOP_PREDICT } from '../modules/local/iphop_predict'
 
 /*
  * Stage 4b (HOST_IPHOP): integrated host prediction for the vOTU catalog.
