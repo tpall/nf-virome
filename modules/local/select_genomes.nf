@@ -3,8 +3,6 @@ process SELECT_GENOMES {
 
     container 'python:3.12'
 
-    publishDir "${params.outdir}/characterize", mode: 'copy', pattern: 'id_map.tsv'
-
     input:
     path catalog
     path quality        // CheckV quality_summary.tsv for the catalogue

@@ -3,8 +3,6 @@ process GENOME_TRAITS {
 
     container 'python:3.12'
 
-    publishDir "${params.outdir}/characterize", mode: 'copy'
-
     input:
     path catalog
     path genomad_summary

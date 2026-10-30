@@ -3,8 +3,6 @@ process TRANSTERMHP {
 
     container 'quay.io/biocontainers/transtermhp:2.09--h9948957_2'
 
-    publishDir "${params.outdir}/characterize", mode: 'copy', pattern: '*.tt'
-
     input:
     path genomes        // selected.fna
     path gff            // Pharokka GFF (CDS calls on the same short ids)

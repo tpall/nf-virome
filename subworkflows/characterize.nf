@@ -68,7 +68,7 @@ workflow CHARACTERIZE {
         INFERNAL_CMSCAN( chunks, [ [id: 'rfam'], rfam_db ], file("${rfam_db}/Rfam.clanin", checkIfExists: true) )
         // concatenated gzip members are one valid gzip stream
         rfam = INFERNAL_CMSCAN.out.tbl.map { meta, f -> f }
-            .collectFile(name: 'rfam.tbl.gz', sort: true, storeDir: "${params.outdir}/characterize")
+            .collectFile(name: 'rfam.tbl.gz', sort: true, storeDir: params.catalog ? params.outdir : "${params.outdir}/characterize")
     }
 
     GENOME_TRAITS(

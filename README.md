@@ -37,8 +37,10 @@ nextflow run tpall/nf-virome -r v0.2.0 \
   annotated, because tRNA, intron and terminator counts on fragments are undercounts and a
   feature at a contig end cannot be trusted. Use `all` for a catalogue of finished genomes.
 - With `--samplesheet`, add `--characterize` to run the same stage on the vOTU catalogue.
+- Outputs go to `--outdir` itself with `--catalog`, and to `<outdir>/characterize/` after
+  `--samplesheet`.
 
-`characterize/catalog_traits.tsv` has one row per input sequence:
+`catalog_traits.tsv` has one row per input sequence:
 
 | Columns | Source |
 | --- | --- |
