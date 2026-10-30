@@ -82,16 +82,53 @@ workflow {
     // Skip the stage entirely if --skip_host_couple is set, or if no
     // bins_dir column exists / all rows omit it.
     if (!params.skip_host_couple) {
+        // Scope bins by the (sample, bins_dir) PAIR, not by directory alone.
+        // Two reasons, both load-bearing:
+        //   1. Bin names repeat verbatim across assembly runs (<sample>_bin<N>), so a
+        //      cohort that spans folders collides. sajased does: 41 samples live in
+        //      sajased-aftekas and 8 in sajased-repair after the R1/R2 mis-pairing
+        //      repair, and the old folder still holds the 8 stale bins. Globbing whole
+        //      directories fed 410 duplicate basenames into BUILD_SPACER_DB, which
+        //      fails outright on the name collision.
+        //   2. A bins_dir also holds bins for samples that are NOT in this samplesheet
+        //      (e.g. curated_metagenomic contributes 4621 bins but only 2590 belong to
+        //      cohort samples), so directory globbing silently widened the spacer
+        //      database beyond the cohort.
+        // Keeping only <sample>_bin<N> files owned by that row fixes both.
         bins_ch = samplesheet_ch
-            .map { meta, row -> row.bins_dir }
-            .filter { it != null && it.toString().trim() != '' }
+            .map { meta, row -> tuple(meta.id, row.bins_dir) }
+            .filter { id, d -> d != null && d.toString().trim() != '' }
             .unique()
-            .flatMap { d ->
+            .flatMap { id, d ->
                 def dir = file(d, checkIfExists: true)
+                // Plain string matching, deliberately: a slashy regex ending in `$/`
+                // does not compile under the Nextflow v2 parser.
+                def prefix = "${id}_bin"
                 dir.list()
-                   .findAll { it ==~ /.+\.(fa|fasta|fna)(\.gz)?$/ }
+                   .findAll { fn ->
+                       def base = fn
+                       if (base.endsWith('.gz')) base = base.substring(0, base.length() - 3)
+                       def dot = base.lastIndexOf('.')
+                       if (dot < 0) return false
+                       if (!(base.substring(dot) in ['.fa', '.fasta', '.fna'])) return false
+                       base = base.substring(0, dot)
+                       if (!base.startsWith(prefix)) return false
+                       def n = base.substring(prefix.length())
+                       // n.isInteger(), NOT `n.every { it in '0123456789' }`:
+                       // Groovy's `in` on a String is String.isCase, i.e. equality,
+                       // so the digit test silently rejected every bin and the whole
+                       // host-coupling stage vanished from a run that still reported
+                       // success. Checked 2026-09-08.
+                       return n.isInteger()
+                   }
                    .collect { dir.resolve(it) }
             }
+
+        // An empty bins channel would skip host coupling entirely while the run
+        // still reports success, which is exactly how the isCase bug above hid.
+        bins_ch = bins_ch.ifEmpty {
+            error "Host coupling is enabled but no bin FASTA matched <sample>_bin<N> in any bins_dir. Check the samplesheet's bins_dir column and the bin naming."
+        }
 
         HOST_COUPLE(
             bins_ch,
