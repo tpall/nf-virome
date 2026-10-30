@@ -1,0 +1,32 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  stub:
+    # Wiring check of the --catalog entry point. Stubs need no databases, but the nf-core
+    # modules evaluate their version strings by calling the tool, so containers are needed.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: nf-core/setup-nextflow@v2
+        with:
+          version: '26.04.0'   # the version the stub test was run with locally
+      - run: nextflow run . -profile test,docker -stub -ansi-log false
+      - run: test -s results_test/characterize/catalog_traits.tsv
+
+  scripts:
+    # The trait and selection scripts on small fixtures cut from real outputs.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -v

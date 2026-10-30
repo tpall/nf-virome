@@ -1,0 +1,4 @@
+seq_name	length	topology	coordinates	n_genes	genetic_code	virus_score	fdr	n_hallmarks	marker_enrichment	taxonomy
+NC_001604.1	39937	DTR	NA	49	11	0.9837	NA	26	78.8040	Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes;;Autographiviridae
+NC_001422.1	5386	No terminal repeats	NA	8	11	0.9820	NA	2	10.3097	Viruses;Monodnaviria;Sangervirae;Phixviricota;Malgrandaviricetes;Petitvirales;Microviridae
+NC_001416.1	48502	No terminal repeats	NA	62	11	0.9737	NA	25	78.1955	Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes;;

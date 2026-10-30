@@ -13,8 +13,53 @@ Generic Nextflow workflow for viral identification, clustering, quantification, 
 | **4b. HOST_IPHOP** | iPHoP (CRISPR + blast + k-mer/codon RF) | calibrated host genus/genome calls |
 | **5. LIFESTYLE** | PhaTYP (PhaBOX2) | per-vOTU temperate/virulent call |
 | **6. SUMMARIZE** | join external DRAM-v AMG tables | vOTU / sample AMG summaries |
+| **CHARACTERIZE** | geNomad + CheckV on the catalogue → Pharokka (pyrodigal-gv, PHROGs, tRNAscan-SE, ARAGORN, MinCED) → TransTermHP, Infernal/Rfam | per-genome structure table `catalog_traits.tsv` |
 
 Stage 4 runs only if the samplesheet's `bins_dir` column is populated for at least one sample (skip with `--skip_host_couple`). Stage 4b runs only if `--iphop_db` is set. Stage 5 runs only if `--phabox_db` is set. Stage 6 runs only once the external DRAM-v tables exist (see below); it skips gracefully otherwise. Stages 4 and 4b are complementary: HOST_COUPLE gives high-confidence exact-spacer links against the study MAGs, HOST_IPHOP gives broad, calibrated coverage for the majority of vOTUs that carry no matching spacer.
+
+## Characterise an existing phage catalogue
+
+CHARACTERIZE also runs on its own, on any phage FASTA, with no samplesheet or reads:
+
+```bash
+nextflow run tpall/nf-virome -r v0.2.0 \
+  --catalog phages.fa \
+  --genomad_db /path/to/genomad-db --checkv_db /path/to/checkv-db-v1.5 \
+  --pharokka_db /path/to/pharokka_db --rfam_db /path/to/rfam \
+  --outdir results -profile singularity        # or docker; add slurm on a cluster
+```
+
+- Databases: `pharokka_db` from `install_databases.py -o DIR` (Pharokka container); `rfam_db`
+  is a directory holding `Rfam.cm` (after `cmpress`) and `Rfam.clanin` from the Rfam FTP
+  `CURRENT/` release, plus an optional `VERSION` file recorded in `versions.yml`.
+- Pharokka and TransTermHP run only with `--pharokka_db`, the Rfam scan only with `--rfam_db`.
+- Only genomes in `--characterize_quality` (CheckV class; default `High-quality,Complete`) are
+  annotated, because tRNA, intron and terminator counts on fragments are undercounts and a
+  feature at a contig end cannot be trusted. Use `all` for a catalogue of finished genomes.
+- With `--samplesheet`, add `--characterize` to run the same stage on the vOTU catalogue.
+
+`characterize/catalog_traits.tsv` has one row per input sequence:
+
+| Columns | Source |
+| --- | --- |
+| `length`, `gc` | sequence |
+| `genetic_code`, `recoded` (code 4 = TGA→Trp, 15 = TAG→Gln), `topology` (DTR/ITR/provirus), `virus_score`, `genomad_taxonomy` | geNomad |
+| `checkv_quality`, `completeness`, `provirus` | CheckV (+ geNomad `|provirus_` names) |
+| `selected` | passed `--characterize_quality`; compare architecture traits only within `selected` |
+| `n_genes`, `coding_density`, `spacer_bp_median`, `switch_per10kb`, `rbs_frac` | geNomad gene calls |
+| `n_trna`, `n_tmrna`, `n_crispr`, `phrog_<category>` | Pharokka |
+| `rfam_riboswitch`, `rfam_intron`, `rfam_ribozyme`, `rfam_trna_like`, `rfam_other` | Infernal/Rfam (hits in `catalog_rfam_hits.tsv`) |
+| `n_terminators`, `terminators_per_gene` | TransTermHP |
+
+### Testing
+
+```bash
+nextflow run tpall/nf-virome -profile test,docker -stub   # wiring check, no databases (CI runs this)
+nextflow run tpall/nf-virome -profile test,singularity \
+  --genomad_db DB --checkv_db DB --pharokka_db DB --rfam_db DIR \
+  -c conf/test_real.config                           # real run on phiX174, T7, lambda (~32 GB for geNomad)
+python -m unittest discover -s tests                 # trait-script unit tests
+```
 
 ## Quick start
 
@@ -148,6 +193,8 @@ consumes only that AMG endpoint.
 - `standard` — local executor, bring your own resources
 - `slurm` — HPC SLURM via `conf/slurm.config`; per-process labels `process_low/medium/high/long`; heavy per-sample stages submit as one job array (`--array_size`)
 - `singularity` — enables singularity, autoMounts, common cache dir. Add HPC bind paths via `singularity.runOptions` in your environment config
+- `docker` — enables docker (laptops, CI)
+- `test` — three small phages in `--catalog` mode (see Testing)
 
 Combine: `-profile singularity,slurm`.
 
@@ -164,11 +211,22 @@ Combine: `-profile singularity,slurm`.
 | `--iphop_db` | null | iPHoP DB dir; enables Stage 4b HOST_IPHOP |
 | `--phabox_db` | null | PhaBOX2 DB dir; enables Stage 5 LIFESTYLE |
 | `--dramv2_outdir` | null | external DRAM-v run dir; enables Stage 6 SUMMARIZE |
+| `--characterize` | false | with `--samplesheet`, run CHARACTERIZE on the vOTU catalogue |
+| `--characterize_quality` | `High-quality,Complete` | CheckV classes annotated by CHARACTERIZE, or `all` |
+| `--pharokka_db` | null | Pharokka DB dir; enables Pharokka + TransTermHP |
+| `--rfam_db` | null | dir with cmpress-ed `Rfam.cm` + `Rfam.clanin`; enables the Rfam scan |
+| `--rfam_chunk_size` | 400 | genomes per cmscan task |
+
+`nextflow run tpall/nf-virome --help` lists every parameter (from `nextflow_schema.json`).
 
 ## Citing
 
-If you use nf-virome, please cite the underlying tools (geNomad, CheckV, skani, CoverM, minced, blast, PhaBOX/PhaTYP, DRAM-v) as listed in the `versions.yml` files emitted next to each output.
+If you use nf-virome, please cite the underlying tools listed in `CITATIONS.md` (and DRAM-v for Stage 6); exact versions are in the `versions.yml` files emitted next to each output.
 
 ## Origin
 
 Consolidates [tpall/eluring-virome](https://github.com/tpall/eluring-virome) v0.1.0: the generic discovery core was extracted here, and the cohort-specific AMG summary stage (SUMMARIZE) was folded back in as Stage 6. nf-virome is now the single canonical pipeline; eluring-virome is retired. DRAM-v itself remains external (tpall/DRAM `-r dev --use_dramv`).
+
+## License
+
+MIT (see `LICENSE`).

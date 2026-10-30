@@ -9,12 +9,44 @@ include { HOST_COUPLE  } from './subworkflows/host_couple'
 include { HOST_IPHOP   } from './subworkflows/host_iphop'
 include { SUMMARIZE    } from './subworkflows/summarize'
 include { LIFESTYLE    } from './subworkflows/lifestyle'
+include { CHARACTERIZE } from './subworkflows/characterize'
+include { validateParameters } from 'plugin/nf-schema'
 
+// Two entry points: --samplesheet runs the full discovery pipeline (Stages 1-6, plus
+// CHARACTERIZE with --characterize); --catalog runs CHARACTERIZE alone on an existing
+// phage catalogue, so a catalogue built elsewhere can be characterised the same way.
 workflow {
+    validateParameters()   // --help is answered by nf-schema (validation.help in nextflow.config)
 
-    if (!params.samplesheet) {
-        error "Missing --samplesheet (CSV with: sample, contigs, reads_1, reads_2, bins_dir, single_end)"
+    if (params.catalog && params.samplesheet) {
+        error "Give either --samplesheet (full pipeline) or --catalog (characterisation only), not both"
     }
+    if (params.catalog) {
+        CHARACTERIZE_CATALOG(Channel.value(file(params.catalog, checkIfExists: true)))
+    } else if (params.samplesheet) {
+        VIROME()
+    } else {
+        error "Missing input: --samplesheet (CSV with: sample, contigs, reads_1, reads_2, bins_dir, single_end) or --catalog (phage FASTA)"
+    }
+}
+
+workflow CHARACTERIZE_CATALOG {
+    take:
+    catalog
+
+    main:
+    CHARACTERIZE(
+        catalog,
+        file(params.genomad_db, checkIfExists: true),
+        file(params.checkv_db,  checkIfExists: true),
+        params.pharokka_db ? file(params.pharokka_db, checkIfExists: true) : null,
+        params.rfam_db     ? file(params.rfam_db,     checkIfExists: true) : null,
+        params.characterize_quality,
+        params.rfam_chunk_size
+    )
+}
+
+workflow VIROME {
 
     // Per-sample manifest channel.
     // Required columns: sample, contigs, reads_1.
@@ -173,4 +205,9 @@ workflow {
         dramv_ann,
         dramv_sum
     )
+
+    // CHARACTERIZE (optional): genome structure of the vOTU catalogue, as --catalog mode.
+    if (params.characterize) {
+        CHARACTERIZE_CATALOG(CLUSTER.out.catalog)
+    }
 }

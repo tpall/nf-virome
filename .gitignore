@@ -4,3 +4,5 @@ results_*/
 .nextflow*
 *.log
 assets/samplesheet_aging620.csv
+results_test/
+__pycache__/

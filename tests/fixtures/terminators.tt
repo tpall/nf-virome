@@ -1,0 +1,199 @@
+TransTermHP v2.09 (built on Oct  8 2025)
+25 bins; sample size is 20000000
+--pval-conf=/usr/local/data/expterm.dat
+
+--gc=-2.3 --au=-0.9 --gu=1.3 --mm=3.5 --gap=6
+--max-len=59 --min-stem=4 --max-loop=13 --min-loop=3
+--uwin-length=6 --uwin-require=3 --max-hp-score=-2 --max-tail-score=-2.5
+--loop-penalty=1,2,3,4,5,6,7,8,9,10,11
+--start-cut=0 --end-cut=25
+
+Genes: 0.501734 %AT, 79881 nt, 549 terms.
+Intergenic: 0.560781 %AT, H2T: 11389 nt, 77 terms; T2T: 309 nt, 8 terms; H2H: 594 nt, 3 terms. 
+
+Each terminator entry starts in column 3 and is of the form:
+  term #       start - end      +/-  regionconf   hp     tail | notes
+Followed by the sequence of the 5' tail, 5' stem, loop, 3' stem, and 3' tail.
+Genes are interspersed, and start the first column.
+
+
+SEQUENCE gs00001  (length 5386)
+
+gs00001_CDS_0001        2 - 136      + | 
+gs00001_CDS_0002      133 - 393      + | 
+gs00001_CDS_0003      390 - 848      + | 
+gs00001_CDS_0004      848 - 964      + | 
+gs00001_CDS_0005     1001 - 2284     + | 
+gs00001_CDS_0006     2395 - 2922     + | 
+gs00001_CDS_0007     2931 - 3917     + | 
+  TERM 1         3956 - 3974     + F   100 -13.2 -5.38249 | 
+  ATTGTATGTTTTCAT             GCCTCCAA ATC TTGGAGGC             TTTTTTATGGTTCGT
+gs00001_CDS_0008     3981 - 5384     + | 
+
+SEQUENCE gs00002  (length 39937)
+
+gs00002_CDS_0001      925 - 1278     + | 
+gs00002_CDS_0002     1278 - 1433     + | 
+gs00002_CDS_0003     1496 - 1639     + | 
+gs00002_CDS_0004     1636 - 1797     + | 
+gs00002_CDS_0005     2021 - 3100     + | 
+gs00002_CDS_0006     3171 - 5822     + | 
+gs00002_CDS_0007     6007 - 6135     + | 
+gs00002_CDS_0008     6137 - 6394     + | 
+gs00002_CDS_0009     6475 - 7554     + | 
+  TERM 1         7562 - 7581     + F    91 -11.4 -4.04319 | opp_overlap 7560
+  AAATGTAATCACACT            GGCTCACC TTCG GGTGGGCC             TTTCTGCGTTTATAA
+gs00002_CDS_0010     7608 - 7763     + | 
+gs00002_CDS_0011     7906 - 8166     + | 
+gs00002_CDS_0012     8166 - 8756     + | 
+gs00002_CDS_0013     8749 - 8895     + | 
+gs00002_CDS_0014     8898 - 9092     + | 
+gs00002_CDS_0015     9158 - 9856     + | 
+gs00002_CDS_0016     9857 - 10276    + | 
+gs00002_CDS_0017    10257 - 10706    + | 
+gs00002_CDS_0018    10706 - 11161    + | 
+  TERM 2        11180 - 11200    + F    82    -9 -4.20918 | opp_overlap 11180
+  ATTGAACTCACTAAA            GGGAGACC ACAGC GGTTTCCC            TTTGTTCGCATTGGA
+gs00002_CDS_0019    11225 - 11590    + | 
+gs00002_CDS_0020    11565 - 13265    + | 
+gs00002_CDS_0021    13352 - 13564    + | 
+gs00002_CDS_0022    13584 - 13853    + | 
+gs00002_CDS_0023    13927 - 14334    + | 
+gs00002_CDS_0024    14353 - 16467    + | 
+gs00002_CDS_0025    16483 - 16839    + | 
+gs00002_CDS_0026    16851 - 17150    + | 
+gs00002_CDS_0027    17150 - 17359    + | 
+gs00002_CDS_0028    17359 - 17517    + | 
+gs00002_CDS_0029    17504 - 18406    + | 
+gs00002_CDS_0030    18605 - 18859    + | 
+gs00002_CDS_0031    18864 - 19130    + | 
+gs00002_CDS_0032    19130 - 19531    + | 
+gs00002_CDS_0033    19535 - 19834    + | 
+gs00002_CDS_0034    19848 - 20240    + | 
+gs00002_CDS_0035    20240 - 21850    + | 
+gs00002_CDS_0036    21950 - 22873    + | 
+gs00002_CDS_0037    22967 - 24004    + | 
+gs00002_CDS_0038    24004 - 24162    + | 
+  TERM 3        24172 - 24203    + F    83  -6.5 -5.14563 | opp_overlap 24172
+  CAATAACTAGCATAA      CCCCTTGGGGCCT CTAAAC GGGTCTTGAGGGG       TTTTTTGCTGAAAGG
+gs00002_CDS_0039    24228 - 24818    + | 
+gs00002_CDS_0040    24842 - 27226    + | 
+gs00002_CDS_0041    27307 - 27723    + | 
+gs00002_CDS_0042    27728 - 28318    + | 
+gs00002_CDS_0043    28325 - 30568    + | 
+gs00002_CDS_0044    30595 - 34551    + | 
+gs00002_CDS_0045    34624 - 36285    + | 
+gs00002_CDS_0046    36344 - 36547    + | 
+gs00002_CDS_0047    36553 - 36822    + | 
+  TERM 4        36832 - 36851    + F    76  -8.6 -3.96188 | opp_overlap 36832
+  CAGTGATATACTCAA            GGCCACTA CAGA TAGTGGTC             TTTATGGATGTCATT
+gs00002_CDS_0048    36917 - 37348    + | 
+gs00002_CDS_0049    37370 - 39130    + | 
+
+SEQUENCE gs00003  (length 48502)
+
+gs00003_CDS_0001      191 - 736      + | 
+gs00003_CDS_0002      711 - 2636     + | 
+gs00003_CDS_0003     2633 - 2839     + | 
+gs00003_CDS_0004     2836 - 4437     + | 
+gs00003_CDS_0005     4418 - 5737     + | 
+gs00003_CDS_0006     5747 - 6079     + | 
+  TERM 1         6101 - 6114     + F   100  -9.5 -5.41746 | opp_overlap 6100 6101
+  CCTTCATCACTAAAG               GCCGC CTGT GCGGC                TTTTTTTACGGGATT
+gs00003_CDS_0007     6135 - 7160     + | 
+  TERM 2         7164 - 7179     + F    85 -10.4 -4.18674 | opp_overlap 7164
+  CAACTGGCGTAATCA              TGGCCC TTCG GGGCCA               TTGTTTCTCTGTGGA
+gs00003_CDS_0008     7202 - 7600     + | 
+gs00003_CDS_0009     7612 - 7965     + | 
+gs00003_CDS_0010     7977 - 8555     + | 
+gs00003_CDS_0011     8552 - 8947     + | 
+gs00003_CDS_0012     8955 - 9695     + | 
+gs00003_CDS_0013     9711 - 10133    + | 
+gs00003_CDS_0014    10115 - 10549    + | 
+gs00003_CDS_0015    10542 - 13103    + | 
+gs00003_CDS_0016    13100 - 13429    + | 
+gs00003_CDS_0017    13429 - 14127    + | 
+gs00003_CDS_0018    14276 - 14875    + | 
+gs00003_CDS_0019    14872 - 15444    + | 
+  TERM 3        15466 - 15479    + F    91  -9.5 -4.64846 | opp_overlap 15466, overlap 15461
+  ATGTTTTATGTGAAA               CCGCC TGCG GGCGG                TTTTGTCATTTATGG
+gs00003_CDS_0020    15505 - 18903    + | 
+  TERM 4        18920 - 18935    + F    86  -8.2 -4.77165 | 
+  TGTGTTACAGAGGTT              CGTCCG GGAA CGGGCG               TTTTATTATAAAACA
+gs00003_CDS_0021    18965 - 19585    + | 
+  TERM 5        19613 - 19632    + F   100 -12.8 -5.26316 | opp_overlap 19613
+  CACAGTGTTATGACA            GCCCGCCG GAAC CGGTGGGC             TTTTTTGTGGGGTGA
+gs00003_CDS_0022    19650 - 20855    + | 
+gs00003_CDS_0023    21029 - 21973    + | 
+gs00003_CDS_0024    21973 - 22557    + | 
+  TERM 6        22573 - 22606    + T    85 -11.2   -3.456 | gap 1
+  TCGTTTTGTGATATG     CCGCAGAAACGTTGT ATGAA ATAACGT-TCTGCGG     TTAGTTAGTATATTG
+gs00003_CDS_0025    23918 - 22686    - | 
+gs00003_CDS_0026    25399 - 24509    - | 
+gs00003_CDS_0027    26973 - 25396    - | 
+  TERM 7        27577 - 27544    - R   100 -11.1 -5.31275 | opp_overlap 27544 27541
+  TTTGATGACAAAAAA     TTAGCGCAAGAAGAC AAAA ATCACCTTGCGCTAA      TGCTCTGTTACAGGT
+gs00003_CDS_0028    28882 - 27812    - | 
+  TERM 8        29125 - 29112    - R   100  -9.5 -5.49234 | opp_overlap 29112 29111 29116, overlap 29114
+  ACACGCAAGAAAAAA               CCGCC ATCA GGCGG                CTTGGTGTTCTTTCA
+gs00003_CDS_0029    29285 - 29118    - | 
+  TERM 9        29321 - 29308    - R    83  -5.9 -5.18371 | 
+  CTCCATAAAACAAAA               CCCGC CGTA GCGAG                TTCAGATAAAATAAA
+  TERM 10       29354 - 29337    - R    90  -9.1 -4.83243 | opp_overlap 29337
+  TTCAGATAAAATAAA             TCCCCGC GAGT GCGAGGA              TTGTTATGTAATATT
+gs00003_CDS_0030    29655 - 29374    - | 
+gs00003_CDS_0031    30395 - 29847    - | 
+  TERM 11       30689 - 30675    - R   100  -7.8 -5.64873 | 
+  GCGAATAATAAAAAA               GGAGCC TGT AGCTCC               CTGATGATTTTGCTT
+gs00003_CDS_0032    31196 - 31005    - | 
+gs00003_CDS_0033    31351 - 31169    - | 
+  TERM 12       31285 - 31267    - GR   84  -9.5 -4.27117 | opp_overlap 31263 31267
+  TTCGGATAACAGAAA             GGCCGGG AAATA CCCAGCC             TCGCTTTGTAACGGA
+gs00003_CDS_0034    32028 - 31348    - | 
+gs00003_CDS_0035    32810 - 32025    - | 
+gs00003_CDS_0036    33112 - 32816    - | 
+gs00003_CDS_0037    33330 - 33187    - | 
+gs00003_CDS_0038    33463 - 33299    - | 
+  TERM 13       33510 - 33495    - R    82  -6.8  -4.9755 | opp_overlap 33495
+  ATACATAACGAAAAA              CGCCTC GAGT GAAGCG               TTATTGGTATGCGGT
+gs00003_CDS_0039    33904 - 33536    - | 
+  TERM 14       33952 - 33931    - R    95    -8  -5.4251 | overlap 33933
+  CTCACAGATAAAAAA           TCGCCCTC ACACTG GAGGGCAA            AGAAGATTTCCAATA
+gs00003_CDS_0040    34287 - 34087    - | 
+gs00003_CDS_0041    34497 - 35036    + | 
+gs00003_CDS_0042    35360 - 35037    - | 
+  TERM 15       35824 - 35807    - R    93  -9.8 -4.90778 | opp_overlap 35807
+  GTGAGGCAAAGAAAA             CCCGGC GCTGAG GCCGGG              TTATTCTTGTTCTCT
+gs00003_CDS_0043    36259 - 35825    - | 
+gs00003_CDS_0044    37114 - 36275    - | 
+gs00003_CDS_0045    37940 - 37227    - | 
+gs00003_CDS_0046    38041 - 38241    + | 
+gs00003_CDS_0047    38360 - 38653    + | 
+gs00003_CDS_0048    38686 - 39585    + | 
+gs00003_CDS_0049    39582 - 40283    + | 
+gs00003_CDS_0050    40280 - 40570    + | 
+  TERM 16       40597 - 40618    + F    95  -8.7 -5.27335 | gap 1, opp_overlap 40595 40597
+  ACTGAGCTAATAACA           GGCCTGCTGG TAA TC-GCAGGCC           TTTTTATTTGGGGGA
+gs00003_CDS_0051    40644 - 41084    + | 
+gs00003_CDS_0052    41081 - 41953    + | 
+gs00003_CDS_0053    42432 - 43043    + | 
+gs00003_CDS_0054    43040 - 43246    + | 
+gs00003_CDS_0055    43224 - 43889    + | 
+gs00003_CDS_0056    43886 - 44509    + | 
+  TERM 17       44723 - 44773    + F    91    -7  -5.4251 | gap 1, opp_overlap 44707 44723
+  GTCTGCAAAATGCAA TCCCGAAACAGTT-CGCAGGT AATAGTTAGA GCCTGCATAACGGTTTCGGGA TTTTTTATATCTGCA
+  TERM 18       45030 - 45061    + F   100 -12.3 -4.11692 | overlap 45031
+  CTTCGTGAAAGCGGG      TGGCAGGAGGTCG CGCTAA CAACCTCCTGCCG       TTTTGCCCGTGCATA
+  TERM 19       45031 - 45060    + F    87 -13.6 -3.06694 | overlap 45030
+  TTCGTGAAAGCGGGT       GGCAGGAGGTCG CGCTAA CAACCTCCTGCC        GTTTTGCCCGTGCAT
+gs00003_CDS_0057    45186 - 45509    + | 
+gs00003_CDS_0058    45493 - 45969    + | 
+gs00003_CDS_0059    45966 - 46427    + | 
+  TERM 20       46452 - 46427    - T   100 -16.3 -2.90212 | opp_overlap 46419 46418, overlap 46429
+  TGAGCAGTGCAGATA         GAGTTGCCCAT ATCG ATGGGCAACTC          ATGCAATTATTGTGA
+  TERM 21       46450 - 46429    - T    86 -13.1   -3.002 | opp_overlap 46419 46418, overlap 46427
+  AGCAGTGCAGATAGA           GTTGCCCAT ATCG ATGGGCAAC            TCATGCAATTATTGT
+gs00003_CDS_0060    46752 - 46459    - | 
+gs00003_CDS_0061    47452 - 47042    - | 
+gs00003_CDS_0062    47738 - 47944    + | 
+
