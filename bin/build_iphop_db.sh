@@ -46,10 +46,25 @@ MAGS="${STAGE}/mags"; GTDB="${STAGE}/gtdb"
 mkdir -p "${MAGS}" "${GTDB}"
 trap 'rm -rf "${STAGE}"' EXIT
 
-# data_paths.csv columns: 1 sample, 2 project, 3 folder, 4 covstats,
-# 5 contig_to_bin, 6 bac120, 7 ar53. Select the requested samples.
-awk -F, -v OFS='\t' 'NR==FNR{want[$1]=1;next} FNR==1{next} ($1 in want){print $3,$6,$7}' \
-    "${SAMPLES}" "${DATA_PATHS}" > "${STAGE}/sel.tsv"
+# data_paths.csv is read BY COLUMN NAME, because two schemas are in circulation:
+#   7-col: sample,project,folder,covstats,contig_to_bin,bac120,ar53
+#   6-col: sample,project,covstats,contig_to_bin,bac120,ar53      (no `folder`)
+# Hard-coded positions against the wrong one read covstats as `folder`, staged 0
+# MAGs and failed with warnings only (job 518878). When `folder` is absent it is
+# derived from the covstats path: "./wu_rampelli/results/..." -> "wu_rampelli".
+awk -F, -v OFS='\t' '
+  NR==FNR { want[$1]=1; next }
+  FNR==1  { for (i=1; i<=NF; i++) col[$i]=i
+            if (!("covstats" in col) || !("bac120" in col))
+              { print "data_paths.csv missing covstats/bac120 column" > "/dev/stderr"; exit 2 }
+            next }
+  ($1 in want) {
+    if ("folder" in col) folder=$col["folder"]
+    else { folder=$col["covstats"]; sub(/^\.\//,"",folder); sub(/\/.*$/,"",folder) }
+    b = ("bac120" in col) ? $col["bac120"] : "NA"
+    a = ("ar53"   in col) ? $col["ar53"]   : "NA"
+    print folder, b, a
+  }' "${SAMPLES}" "${DATA_PATHS}" > "${STAGE}/sel.tsv"
 n_sel=$(wc -l < "${STAGE}/sel.tsv")
 echo "Selected ${n_sel} samples from ${DATA_PATHS}"
 
