@@ -181,6 +181,26 @@
                     "format": "file-path",
                     "description": "HMM library of recombinase families, scanned to widen the integrase and excisionase calls.",
                     "help_text": "PHROGs leaves some recombinases unnamed. The union of the two methods is the right direction for a presence claim and the conservative one for an absence claim. Without this file the machinery call is PHROGs-only and its absences are weaker."
+                },
+                "att_window": {
+                    "type": "integer",
+                    "default": 1200,
+                    "minimum": 50,
+                    "description": "bp either side of a boundary searched for the att core.",
+                    "help_text": "Has to cover how wrong the called boundary is: where the true boundary is known, the called start sits up to 1,002 bp inside the element, so 600 bp cannot reach the core. Widening costs specificity, which is why every candidate is reported with its distance from its own boundary."
+                },
+                "att_min_core": {
+                    "type": "integer",
+                    "default": 8,
+                    "minimum": 4,
+                    "description": "Shortest exact repeat reported as a candidate core."
+                },
+                "att_chance_floor": {
+                    "type": "integer",
+                    "default": 13,
+                    "minimum": 4,
+                    "description": "Repeat length at which a core counts as evidence.",
+                    "help_text": "Two random windows of this size share 8 to 12 bp. Shorter candidates stay in the table with above_chance_floor = no, because an element with only chance-level repeats is a different statement from one nothing was searched for."
                 }
             }
         },

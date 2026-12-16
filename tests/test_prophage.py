@@ -262,5 +262,97 @@ class Machinery(unittest.TestCase):
         self.assertEqual(self.tiers(p)["e99_0001"]["integrase"], "1")
 
 
+class AttCore(unittest.TestCase):
+    """A planted core has to come back with the right length, sequence and offsets."""
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+
+    def build(self, core, left_gap=0, right_gap=0, element_len=2000, flank=3000):
+        """host + attL[core] + element + attR[core] + host, with the element edges optionally
+        called inside the true boundary by left_gap / right_gap bp."""
+        import random
+        random.seed(11)
+        rnd = lambda n: "".join(random.choice("ACGT") for _ in range(n))
+        host_l, host_r, element = rnd(flank), rnd(flank), rnd(element_len)
+        seq = host_l + core + element + core + host_r
+        # true boundaries, 1-based inclusive, of core-to-core inclusive
+        true_start = flank + 1
+        true_end = flank + len(core) + element_len + len(core)
+        start = true_start + left_gap
+        end = true_end - right_gap
+        fa = self.tmp / "g.fna"
+        with open(fa, "w") as fh:
+            fh.write(">b1~k141_1\n")
+            for i in range(0, len(seq), 70):
+                fh.write(seq[i:i + 70] + "\n")
+        mem = write(self.tmp / "m.tsv",
+            "element\tseq_name\tbin\tsample\tcontig\tstart\tend\tlength_bp\thost_species\tis_representative\n"
+            "e99_0001\tb1~k141_1|provirus_%d_%d\tb1\tA\tk141_1\t%d\t%d\t%d\tEnterococcus faecalis\tyes\n"
+            % (start, end, start, end, end - start + 1))
+        return mem, str(fa)
+
+    def att(self, mem, fa, window=1200, floor=13):
+        c, su = self.tmp / "c.tsv", self.tmp / "s.tsv"
+        run("att_core.py", "--members", mem, "--genomes", fa, "--window", window,
+            "--chance-floor", floor, "--out-candidates", c, "--out-summary", su)
+        return tsv(c), tsv(su)
+
+    def test_recovers_a_planted_core(self):
+        core = "TTCTGTAGCGGAATTGAAC"          # 19 bp, the length measured on a real element
+        mem, fa = self.build(core)
+        cand, summary = self.att(mem, fa)
+        self.assertEqual(summary[0]["core"], core)
+        self.assertEqual(summary[0]["core_len"], "19")
+        self.assertEqual(summary[0]["above_chance_floor"], "yes")
+        best = [c for c in cand if c["core"] == core][0]
+        # The called edges are the true ones here. attL starts exactly at the element start,
+        # and attR starts one core length before the element end, since the element span runs
+        # core to core inclusive. That is the offset convention the table reports.
+        self.assertEqual(best["offset_from_start"], "0")
+        self.assertEqual(best["offset_from_end"], "-%d" % len(core))
+
+    def test_window_has_to_reach_a_boundary_called_inside_the_element(self):
+        # The reason the window is 1200 and not 600: a called start 1,002 bp inside the element
+        # puts the core outside a 600 bp window, and the core is then simply not found.
+        core = "TTCTGTAGCGGAATTGAAC"
+        # A long element, so the two windows cannot overlap at either setting and the only
+        # thing being tested is reach.
+        mem, fa = self.build(core, left_gap=1002, right_gap=1002, element_len=8000)
+        _, narrow = self.att(mem, fa, window=600)
+        self.assertNotEqual(narrow[0]["core"], core)
+        _, wide = self.att(mem, fa, window=1200)
+        self.assertEqual(wide[0]["core"], core)
+        self.assertEqual(wide[0]["copies_agreeing"], "1")
+
+    def test_short_element_does_not_match_its_own_middle(self):
+        # Windows wider than half the element would put the element's middle in both, and the
+        # overlap is identical to itself: the search then reports the element as a core.
+        core = "TTCTGTAGCGGAATTGAAC"
+        mem, fa = self.build(core, element_len=1500)
+        _, summary = self.att(mem, fa, window=1200)
+        self.assertEqual(summary[0]["core"], core)
+
+    def test_chance_level_repeat_is_flagged_not_dropped(self):
+        # An element whose only repeat is chance-level is a different statement from an element
+        # nothing was searched for, so the row stays with above_chance_floor = no.
+        mem, fa = self.build("ACGTACGTAC")       # 10 bp, inside the 8-12 bp chance band
+        cand, summary = self.att(mem, fa)
+        self.assertEqual(summary[0]["above_chance_floor"], "no")
+        self.assertTrue(len(cand) >= 1)
+        self.assertEqual(summary[0]["copies_searched"], "1")
+
+    def test_copy_with_no_genome_sequence_is_counted_not_silently_dropped(self):
+        core = "TTCTGTAGCGGAATTGAAC"
+        mem, fa = self.build(core)
+        mem2 = write(self.tmp / "m2.tsv", pathlib.Path(mem).read_text() +
+            "e99_0002\tzz~k141_9|provirus_1_100\tzz\tZ\tk141_9\t1\t100\t100\t\tyes\n")
+        _, summary = self.att(mem2, fa)
+        row = [r for r in summary if r["element"] == "e99_0002"][0]
+        self.assertEqual(row["copies"], "1")
+        self.assertEqual(row["copies_searched"], "0")
+        self.assertEqual(row["above_chance_floor"], "no")
+
+
 if __name__ == "__main__":
     unittest.main()

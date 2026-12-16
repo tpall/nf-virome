@@ -37,6 +37,7 @@ jobs:
       - run: nextflow run . -profile test_prophage,docker -stub -ansi-log false
       - run: test -s results_test_prophage/prophage/element_machinery.tsv
       - run: test -s results_test_prophage/prophage/locus_summary.tsv
+      - run: test -s results_test_prophage/prophage/att_core_summary.tsv
 
   scripts:
     # The trait and selection scripts on small fixtures cut from real outputs.

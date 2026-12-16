@@ -12,6 +12,7 @@ include { LOCUS_MERGE         } from '../modules/local/locus_merge'
 include { PHAROKKA_PHAROKKA   } from '../modules/nf-core/pharokka/pharokka/main'
 include { RECOMBINASE_SCAN    } from '../modules/local/recombinase_scan'
 include { ELEMENT_MACHINERY   } from '../modules/local/element_machinery'
+include { ATT_CORE            } from '../modules/local/att_core'
 
 /*
  * PROPHAGE: integrated prophages in assembled genomes, from bins to a catalogue of elements
@@ -49,6 +50,9 @@ workflow PROPHAGE {
     pharokka_db        // path
     recombinase_hmm    // path or null
     taxonomy           // path or null: bin -> host species
+    att_window         // val  (bp either side of a boundary to search for the core)
+    att_min_core       // val
+    att_chance_floor   // val
     min_ani            // val  (per cent identity for one element)
     min_af             // val  (per cent alignment fraction for one element)
     locus_min_ani      // val
@@ -131,6 +135,18 @@ workflow PROPHAGE {
         domtbl_ch
     )
 
+    // The att core is searched in the genomes, not the catalogue: it sits in the host sequence
+    // flanking the element, which a trimmed element no longer carries. This is also the step
+    // that makes an empty-site assay possible, because primers at a called element edge read
+    // zero -- the edge is not where recombination cut.
+    ATT_CORE(
+        PROPHAGE_MEMBERS.out.members,
+        CONCAT_BINS.out.fasta.map { meta, fa -> fa }.collect(),
+        att_window,
+        att_min_core,
+        att_chance_floor
+    )
+
     emit:
     catalog    = EXTRACT_REPS.out.catalog
     trimmed    = CHECKV_TRIM.out.fasta
@@ -140,5 +156,7 @@ workflow PROPHAGE {
     loci       = LOCUS_MERGE.out.groups
     locus_summary = LOCUS_MERGE.out.summary
     machinery  = ELEMENT_MACHINERY.out.machinery
+    att_cores  = ATT_CORE.out.summary
+    att_candidates = ATT_CORE.out.candidates
     ani        = ani
 }

@@ -13,7 +13,7 @@ Generic Nextflow workflow for viral identification, clustering, quantification, 
 | **4b. HOST_IPHOP** | iPHoP (CRISPR + blast + k-mer/codon RF) | calibrated host genus/genome calls |
 | **5. LIFESTYLE** | PhaTYP (PhaBOX2) | per-vOTU temperate/virulent call |
 | **6. SUMMARIZE** | join external DRAM-v AMG tables | vOTU / sample AMG summaries |
-| **PROPHAGE** | geNomad on bins → CheckV trim → 99 % clustering → locus grouping → Pharokka + recombinase HMMs | `element_catalog.fa`, `element_members.tsv`, `locus_summary.tsv`, `element_machinery.tsv` |
+| **PROPHAGE** | geNomad on bins → CheckV trim → 99 % clustering → locus grouping → Pharokka + recombinase HMMs → att core | `element_catalog.fa`, `element_members.tsv`, `locus_summary.tsv`, `element_machinery.tsv`, `att_core_summary.tsv` |
 | **CHARACTERIZE** | geNomad + CheckV on the catalogue → Pharokka (pyrodigal-gv, PHROGs, tRNAscan-SE, ARAGORN, MinCED) → TransTermHP, Infernal/Rfam | per-genome structure table `catalog_traits.tsv` |
 
 Stage 4 runs only if the samplesheet's `bins_dir` column is populated for at least one sample (skip with `--skip_host_couple`). Stage 4b runs only if `--iphop_db` is set. Stage 5 runs only if `--phabox_db` is set. Stage 6 runs only once the external DRAM-v tables exist (see below); it skips gracefully otherwise. Stages 4 and 4b are complementary: HOST_COUPLE gives high-confidence exact-spacer links against the study MAGs, HOST_IPHOP gives broad, calibrated coverage for the majority of vOTUs that carry no matching spacer.
@@ -30,7 +30,10 @@ nextflow run tpall/nf-virome -profile singularity \
 ```
 
 `bins.csv` has two columns, `sample` and `bins_dir`; the run takes the `<sample>_bin<N>` files
-each row owns, so a `bins_dir` shared by several cohorts does not widen it.
+each row owns, so a `bins_dir` shared by several cohorts does not widen it. `bins_dir` is an
+assembly workflow's refined-bin directory, so this entry point chains straight onto one:
+[aftekas](https://github.com/tpall/aftekas) writes `results/binrefine/final_bins`, and its
+GTDB-Tk summary is the `--bin_taxonomy` table.
 
 This is not Stage 1 with a different input. A prophage is defined by a host and a position,
 and three consequences follow.
@@ -53,6 +56,17 @@ elements join one locus when copies overlap in one genome, or when a pair reache
 species. Grouping is single-linkage, which is right for a position and wrong for a species,
 so `locus_groups.tsv` is an extra grouping to report prevalence over and never replaces the
 catalogue. Report a locus's prevalence as `n_samples_union`, not per element.
+
+**The att core is searched in the genomes, not the catalogue.** attL and attR share a short
+direct repeat, because the core is where recombination cut and rejoined, and excision leaves one
+copy behind in the chromosome. An assay for the empty site therefore has to bracket the core:
+primers placed at a called element edge read zero. The core sits in the host sequence flanking
+the element, which a trimmed element no longer carries, so `ATT_CORE` reads the genomes the bins
+came from. It runs with every `--bins` run and needs no extra input: the genomes are already in
+the pipeline. `--att_window` is 1,200 bp because a called start can sit up to 1,002 bp inside the
+element, and `--att_chance_floor` is 13 bp because two random windows share 8 to 12 bp; shorter
+candidates stay in `att_core_candidates.tsv` flagged rather than dropped, since an element with
+only chance-level repeats is a different statement from one nothing was searched for.
 
 **Most elements are not phages, and `tier` says which.** `lysogenic` is an integrase together
 with a terminase or a capsid; `likely_lysogenic` is one of those halves; `cryptic` is none of
@@ -271,6 +285,9 @@ Combine: `-profile singularity,slurm`.
 | `--element_prefix` | `e99` | element id prefix |
 | `--bin_taxonomy` | null | TSV bin → host species; without it host columns are empty |
 | `--recombinase_hmm` | null | HMM library widening the integrase/excisionase calls |
+| `--att_window` | 1200 | bp each side of a boundary searched for the att core |
+| `--att_min_core` | 8 | shortest repeat reported as a candidate |
+| `--att_chance_floor` | 13 | repeat length at which a core counts as evidence |
 | `--characterize` | false | with `--samplesheet`, run CHARACTERIZE on the vOTU catalogue |
 | `--characterize_quality` | `High-quality,Complete` | CheckV classes annotated by CHARACTERIZE, or `all` |
 | `--pharokka_db` | null | Pharokka DB dir; enables Pharokka + TransTermHP |
