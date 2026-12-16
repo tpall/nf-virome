@@ -38,6 +38,8 @@ jobs:
       - run: test -s results_test_prophage/prophage/element_machinery.tsv
       - run: test -s results_test_prophage/prophage/locus_summary.tsv
       - run: test -s results_test_prophage/prophage/att_core_summary.tsv
+      - run: test -s results_test_prophage/prophage/excision_summary.tsv
+      - run: test -s results_test_prophage/prophage/constructs/construct_meta.tsv
 
   scripts:
     # The trait and selection scripts on small fixtures cut from real outputs.
