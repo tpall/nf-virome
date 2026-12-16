@@ -2,21 +2,18 @@
      aria-label="The caller's edges sit inside the att cores. Joining the two called flanks puts 455 bp of element sequence across the join a read must span, leaves no core at the join at all, and strands the two cores 74 bp to its left and 381 bp to its right, where an excised chromosome carries host, one core, host."
      style="max-width:100%;height:auto;color:#8a8f98" font-family="system-ui, sans-serif"
      fill="currentColor">
-  <defs>
-    <marker id="tick" viewBox="0 0 6 6" refX="3" refY="6" markerWidth="5" markerHeight="5"
-            orient="auto">
-      <polygon points="3,6 0,0 6,0" fill="#d93025"/>
-    </marker>
-  </defs>
-
   <!-- ============ 1 · the chromosome that carries the element ============ -->
   <text x="20" y="20" font-size="13" font-weight="600" fill-opacity="0.95">1 &#183; The chromosome that carries the element</text>
 
-  <!-- two annotation lanes, so the two edge labels cannot meet -->
-  <text x="306" y="42" font-size="10.5" fill="#d93025">called start &#8212; 74 bp inside the element</text>
-  <line x1="300" y1="46" x2="300" y2="74" stroke="#d93025" stroke-width="1.6" marker-end="url(#tick)"/>
-  <text x="506" y="60" font-size="10.5" fill="#d93025" text-anchor="end">called end &#8212; 381 bp short of it</text>
-  <line x1="512" y1="64" x2="512" y2="74" stroke="#d93025" stroke-width="1.6" marker-end="url(#tick)"/>
+  <!-- Each called edge is marked by a line down to the bar, ending in a triangle drawn in
+       place: a marker with orient="auto" turns its apex to the path's direction, which for a
+       downward line points it sideways. -->
+  <text x="292" y="56" font-size="10.5" fill="#d93025" text-anchor="end">called start &#8212; 74 bp inside the element</text>
+  <line x1="300" y1="60" x2="300" y2="68" stroke="#d93025" stroke-width="1.6"/>
+  <polygon points="295,67 305,67 300,76" fill="#d93025"/>
+  <text x="520" y="56" font-size="10.5" fill="#d93025">called end &#8212; 381 bp short of it</text>
+  <line x1="512" y1="60" x2="512" y2="68" stroke="#d93025" stroke-width="1.6"/>
+  <polygon points="507,67 517,67 512,76" fill="#d93025"/>
 
   <rect x="60"  y="76" width="190" height="30" fill="none" stroke="currentColor" stroke-width="1.5"/>
   <rect x="250" y="76" width="28"  height="30" fill="currentColor" fill-opacity="0.75" stroke="currentColor" stroke-width="1.5"/>
