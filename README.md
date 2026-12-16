@@ -103,6 +103,15 @@ fetch step uses. The key is forwarded into each task through the environment and
 argument, so it stays out of `.command.sh` and process listings; it goes to NCBI and nowhere
 else. `reference_accessions.txt` is the input to the fetch step, which runs after this one.
 
+![Why an empty-site construct must be anchored on the att core](docs/images/att-core-boundaries.svg)
+
+The caller's edges sit **inside** the att cores: on `c99_0002` the left core begins 74 bp before
+the called start and the right core ends 381 bp past the called end. Joining the two called
+flanks therefore puts 455 bp of element sequence — both cores among it — exactly across the join
+a read has to span, where an excised chromosome has host, one core, host. That construct cannot
+match anything, and the empty site read zero in every library until the boundaries were taken
+from the core instead.
+
 **`--excision_reads` measures whether an element leaves its site.** The genomes say where an
 element sits; only reads say whether it has left, and an integrated copy and a free circular copy
 give the same depth over the same bases. So each element becomes four contigs — `integrated`,
