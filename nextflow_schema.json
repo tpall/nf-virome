@@ -204,6 +204,71 @@
                 }
             }
         },
+        "flank_search": {
+            "title": "Flank search",
+            "type": "object",
+            "description": "Find each element's integration site in public sequence. The element's flanking host sequence is the query and the hits are the panel, so nothing is downloaded to find out which strains share the site.",
+            "properties": {
+                "flank_search": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Search public sequence for each element's flanking host region.",
+                    "help_text": "A reference panel cannot be chosen by counting: one species holds thousands of strains (470,418 Escherichia coli assemblies, 10,336 of them complete) and whether a strain shares an element's site is a property of that chromosome. The flank selects the strains; the fetch comes afterwards."
+                },
+                "flank_bp": {
+                    "type": "integer",
+                    "default": 2000,
+                    "minimum": 100,
+                    "description": "bp of host sequence taken each side of the element as the query."
+                },
+                "min_flank_bp": {
+                    "type": "integer",
+                    "default": 300,
+                    "minimum": 50,
+                    "description": "Below this a flank is not searched; it would select on too little.",
+                    "help_text": "In one cohort 548 of 922 copies sat within 1,200 bp of a contig edge, because a lower-coverage genome is not intact enough in a bin. The copy used per element is the one with the most room, and what was available is reported."
+                },
+                "flank_blast_db": {
+                    "type": "string",
+                    "default": "core_nt",
+                    "description": "Remote BLAST database searched."
+                },
+                "flank_max_targets": {
+                    "type": "integer",
+                    "default": 500,
+                    "minimum": 1,
+                    "description": "BLAST -max_target_seqs per species search."
+                },
+                "flank_min_pident": {
+                    "type": "number",
+                    "default": 95.0,
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Minimum per cent identity of a flank alignment."
+                },
+                "flank_min_qcov": {
+                    "type": "number",
+                    "default": 70.0,
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Minimum per cent of the flank that must align."
+                },
+                "max_references_per_element": {
+                    "type": "integer",
+                    "default": 50,
+                    "minimum": 1,
+                    "description": "Cap on sequences selected per element, ranked by the weaker flank.",
+                    "help_text": "A conserved locus can be hit by thousands of strains and a rare one by five. n_candidates in reference_panel.tsv keeps '5 genomes' from being read as '5 exist' when it was '5 of 300 taken'."
+                },
+                "flank_poll_seconds": {
+                    "type": "integer",
+                    "default": 30,
+                    "minimum": 10,
+                    "description": "Seconds between polls of a submitted search.",
+                    "help_text": "NCBI's usage guidelines for this API ask automated clients not to poll more often."
+                }
+            }
+        },
         "characterize": {
             "title": "Genome characterisation",
             "type": "object",
@@ -296,6 +361,9 @@
         },
         {
             "$ref": "#/$defs/prophage"
+        },
+        {
+            "$ref": "#/$defs/flank_search"
         },
         {
             "$ref": "#/$defs/characterize"

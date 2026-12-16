@@ -13,6 +13,9 @@ include { PHAROKKA_PHAROKKA   } from '../modules/nf-core/pharokka/pharokka/main'
 include { RECOMBINASE_SCAN    } from '../modules/local/recombinase_scan'
 include { ELEMENT_MACHINERY   } from '../modules/local/element_machinery'
 include { ATT_CORE            } from '../modules/local/att_core'
+include { EXTRACT_FLANKS      } from '../modules/local/extract_flanks'
+include { FLANK_SEARCH        } from '../modules/local/flank_search'
+include { SELECT_REFERENCES   } from '../modules/local/select_references'
 
 /*
  * PROPHAGE: integrated prophages in assembled genomes, from bins to a catalogue of elements
@@ -53,6 +56,15 @@ workflow PROPHAGE {
     att_window         // val  (bp either side of a boundary to search for the core)
     att_min_core       // val
     att_chance_floor   // val
+    flank_search       // val  (boolean: look for the elements' sites in public sequence)
+    flank_bp           // val
+    min_flank_bp       // val
+    flank_blast_db     // val
+    flank_max_targets  // val
+    flank_poll_seconds // val
+    flank_min_pident   // val
+    flank_min_qcov     // val
+    max_references_per_element // val
     min_ani            // val  (per cent identity for one element)
     min_af             // val  (per cent alignment fraction for one element)
     locus_min_ani      // val
@@ -147,6 +159,49 @@ workflow PROPHAGE {
         att_chance_floor
     )
 
+    // A reference panel cannot be chosen by counting: one host species holds thousands of
+    // strains -- 470,418 Escherichia coli assemblies, 10,336 of them complete -- and whether a
+    // strain shares an element's integration site is a property of that chromosome, not of the
+    // species. So the element picks its own panel. Its flanking host sequence is the query,
+    // searched remotely against that species' public sequence, and only the sequences that
+    // carry both flanks are fetched afterwards. Nothing is downloaded to find out.
+    if (flank_search) {
+        EXTRACT_FLANKS(
+            PROPHAGE_MEMBERS.out.members,
+            CONCAT_BINS.out.fasta.map { meta, fa -> fa }.collect(),
+            ATT_CORE.out.summary,
+            ATT_CORE.out.candidates,
+            flank_bp,
+            min_flank_bp
+        )
+
+        // One file per host species, named after it, so each search is scoped to its own
+        // species and the result files carry the species in their name.
+        species_flanks = EXTRACT_FLANKS.out.flanks
+            .flatten()
+            .map { fa -> tuple(fa.baseName.replaceAll('_', ' '), fa) }
+
+        FLANK_SEARCH(
+            species_flanks,
+            flank_blast_db,
+            flank_max_targets,
+            flank_poll_seconds
+        )
+
+        SELECT_REFERENCES(
+            FLANK_SEARCH.out.hits.map { sp, f -> f }.collect(),
+            EXTRACT_FLANKS.out.table,
+            flank_min_pident,
+            flank_min_qcov,
+            max_references_per_element
+        )
+        panel_ch = SELECT_REFERENCES.out.panel
+        accessions_ch = SELECT_REFERENCES.out.accessions
+    } else {
+        panel_ch = Channel.empty()
+        accessions_ch = Channel.empty()
+    }
+
     emit:
     catalog    = EXTRACT_REPS.out.catalog
     trimmed    = CHECKV_TRIM.out.fasta
@@ -158,5 +213,7 @@ workflow PROPHAGE {
     machinery  = ELEMENT_MACHINERY.out.machinery
     att_cores  = ATT_CORE.out.summary
     att_candidates = ATT_CORE.out.candidates
+    reference_panel = panel_ch
+    reference_accessions = accessions_ch
     ani        = ani
 }

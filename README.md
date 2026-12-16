@@ -13,7 +13,7 @@ Generic Nextflow workflow for viral identification, clustering, quantification, 
 | **4b. HOST_IPHOP** | iPHoP (CRISPR + blast + k-mer/codon RF) | calibrated host genus/genome calls |
 | **5. LIFESTYLE** | PhaTYP (PhaBOX2) | per-vOTU temperate/virulent call |
 | **6. SUMMARIZE** | join external DRAM-v AMG tables | vOTU / sample AMG summaries |
-| **PROPHAGE** | geNomad on bins → CheckV trim → 99 % clustering → locus grouping → Pharokka + recombinase HMMs → att core | `element_catalog.fa`, `element_members.tsv`, `locus_summary.tsv`, `element_machinery.tsv`, `att_core_summary.tsv` |
+| **PROPHAGE** | geNomad on bins → CheckV trim → 99 % clustering → locus grouping → Pharokka + recombinase HMMs → att core → flank search | `element_catalog.fa`, `element_members.tsv`, `locus_summary.tsv`, `element_machinery.tsv`, `att_core_summary.tsv`, `reference_panel.tsv` |
 | **CHARACTERIZE** | geNomad + CheckV on the catalogue → Pharokka (pyrodigal-gv, PHROGs, tRNAscan-SE, ARAGORN, MinCED) → TransTermHP, Infernal/Rfam | per-genome structure table `catalog_traits.tsv` |
 
 Stage 4 runs only if the samplesheet's `bins_dir` column is populated for at least one sample (skip with `--skip_host_couple`). Stage 4b runs only if `--iphop_db` is set. Stage 5 runs only if `--phabox_db` is set. Stage 6 runs only once the external DRAM-v tables exist (see below); it skips gracefully otherwise. Stages 4 and 4b are complementary: HOST_COUPLE gives high-confidence exact-spacer links against the study MAGs, HOST_IPHOP gives broad, calibrated coverage for the majority of vOTUs that carry no matching spacer.
@@ -75,6 +75,23 @@ gut catalogue falls in the last class, and keeping it in one column with the res
 genome recovery into a phage measurement. `--recombinase_hmm` widens the two recombinase calls
 by a Pfam scan, because PHROGs leaves some unnamed; the union is the right direction for a
 presence claim and the conservative one for an absence claim.
+
+**`--flank_search` lets each element pick its own reference panel.** A panel cannot be chosen by
+counting: one host species holds thousands of strains — 470,418 *E. coli* assemblies, 10,336 of
+them complete — and whether a given strain shares an element's integration site is a property of
+that chromosome, not of its species. So the element's flanking host sequence is the query,
+searched at NCBI against that species' sequence, and the sequences that carry **both** flanks are
+the panel; nothing is downloaded to find that out. The query is cut from outside the att core
+where one was found, because element sequence in the query would select carriers only. A
+one-sided hit is reported but not selected — the gap between the flanks is what says whether the
+element is there. Thresholds apply to the weaker side, and `--max_references_per_element` is
+filled by even spacing down the ranked list rather than from its top: the closest matches are the
+strains most like our own, which are the likeliest carriers, and the panel exists to find
+non-carriers. `n_candidates` carries the denominator, so "5 genomes" cannot be read as "5 exist"
+when it was "5 of 300 taken".
+
+The search is serial and takes minutes per species, so a run over a whole catalogue is an
+overnight job. `reference_accessions.txt` is the input to the fetch step, which runs after it.
 
 Clustering identity defaults to 99 %, not the 95 % species boundary: an element is used as a
 marker of one integration event in one host lineage, and at 95 % distinct integrations in
@@ -288,6 +305,15 @@ Combine: `-profile singularity,slurm`.
 | `--att_window` | 1200 | bp each side of a boundary searched for the att core |
 | `--att_min_core` | 8 | shortest repeat reported as a candidate |
 | `--att_chance_floor` | 13 | repeat length at which a core counts as evidence |
+| `--flank_search` | false | search public sequence for each element's integration site |
+| `--flank_bp` | 2000 | bp of host sequence taken each side as the query |
+| `--min_flank_bp` | 300 | below this a flank selects on too little |
+| `--flank_blast_db` | `core_nt` | remote BLAST database |
+| `--flank_max_targets` | 500 | hits requested per species search |
+| `--flank_min_pident` | 95.0 | minimum identity of a flank alignment |
+| `--flank_min_qcov` | 70.0 | minimum per cent of the flank that must align |
+| `--max_references_per_element` | 50 | cap, filled across the identity range |
+| `--flank_poll_seconds` | 30 | seconds between polls of a submitted search |
 | `--characterize` | false | with `--samplesheet`, run CHARACTERIZE on the vOTU catalogue |
 | `--characterize_quality` | `High-quality,Complete` | CheckV classes annotated by CHARACTERIZE, or `all` |
 | `--pharokka_db` | null | Pharokka DB dir; enables Pharokka + TransTermHP |

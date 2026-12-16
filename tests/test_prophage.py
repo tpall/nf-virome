@@ -354,5 +354,178 @@ class AttCore(unittest.TestCase):
         self.assertEqual(row["above_chance_floor"], "no")
 
 
+class Flanks(unittest.TestCase):
+    """The query has to be host sequence, and how much of it there was has to be visible."""
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        import random
+        random.seed(5)
+        rnd = lambda n: "".join(random.choice("ACGT") for _ in range(n))
+        self.core = "TTCTGTAGCGGAATTGAAC"
+        self.host_l, self.host_r = rnd(4000), rnd(4000)
+        self.element = rnd(6000)
+        seq = self.host_l + self.core + self.element + self.core + self.host_r
+        self.seq = seq
+        self.true_start = len(self.host_l) + 1                  # 1-based, at attL
+        self.true_end = len(self.host_l) + len(self.core) * 2 + len(self.element)
+        self.fa = self.tmp / "g.fna"
+        with open(self.fa, "w") as fh:
+            fh.write(">b1~k141_1\n")
+            for i in range(0, len(seq), 70):
+                fh.write(seq[i:i + 70] + "\n")
+
+    def members(self, start, end, contig="k141_1", bin_="b1"):
+        return write(self.tmp / "m.tsv",
+            "element\tseq_name\tbin\tsample\tcontig\tstart\tend\tlength_bp\thost_species\tis_representative\n"
+            "e99_0001\t%s~%s|provirus_%d_%d\t%s\tA\t%s\t%d\t%d\t%d\tEnterococcus faecalis\tyes\n"
+            % (bin_, contig, start, end, bin_, contig, start, end, end - start + 1))
+
+    def extract(self, mem, att=None, flank_bp=2000, min_flank=300):
+        t = self.tmp / "ft.tsv"
+        args = ["--members", mem, "--genomes", self.fa, "--flank-bp", flank_bp,
+                "--min-flank-bp", min_flank, "--outdir", self.tmp / "fl", "--out-table", t]
+        if att:
+            args += ["--att-cores", att[0], "--att-candidates", att[1]]
+        run("extract_flanks.py", *args)
+        fna = (self.tmp / "fl" / "Enterococcus_faecalis.fna")
+        recs = {}
+        if fna.exists():
+            name = None
+            for line in fna.read_text().splitlines():
+                if line.startswith(">"):
+                    name = line[1:]
+                    recs[name] = ""
+                elif name:
+                    recs[name] += line
+        return tsv(t)[0], recs
+
+    def att_files(self, called_start, called_end):
+        """att core tables placing the true boundary where the planted core is."""
+        d_start = (self.true_start - 1) - (called_start - 1)
+        d_end = (len(self.host_l) + len(self.core) + len(self.element)) - called_end
+        su = write(self.tmp / "as.tsv",
+            "element\tcopies\tcopies_searched\tcore_len\tcore\tcopies_agreeing\tmedian_boundary_error_bp\tabove_chance_floor\n"
+            "e99_0001\t1\t1\t%d\t%s\t1\t0\tyes\n" % (len(self.core), self.core))
+        ca = write(self.tmp / "ac.tsv",
+            "element\tseq_name\tbin\tcontig\telem_start\telem_end\tcore_len\tcore\tleft_copy_pos\tright_copy_pos\toffset_from_start\toffset_from_end\tboundary_error_bp\tabove_chance_floor\n"
+            "e99_0001\tb1~k141_1|provirus_%d_%d\tb1\tk141_1\t%d\t%d\t%d\t%s\t0\t0\t%d\t%d\t0\tyes\n"
+            % (called_start, called_end, called_start, called_end, len(self.core), self.core,
+               d_start, d_end))
+        return su, ca
+
+    def test_flank_is_host_sequence_when_the_boundary_is_correct(self):
+        mem = self.members(self.true_start, self.true_end)
+        row, recs = self.extract(mem)
+        self.assertEqual(row["flank_from"], "called_boundary")
+        self.assertEqual(recs["e99_0001_L"], self.host_l[-2000:])
+        self.assertEqual(recs["e99_0001_R"], self.host_r[:2000])
+
+    def test_att_core_moves_the_cut_off_the_called_boundary(self):
+        # A called boundary 1,002 bp inside the element would put element sequence in the query,
+        # and element sequence selects carriers only -- the one thing the panel must not assume.
+        called_start = self.true_start + 1002
+        called_end = self.true_end - 1002
+        mem = self.members(called_start, called_end)
+        naive_row, naive = self.extract(mem)
+        self.assertEqual(naive_row["flank_from"], "called_boundary")
+        # the naive cut runs 1,002 bp into the element, so the query carries element sequence
+        self.assertIn(self.element[:500], naive["e99_0001_L"])
+        self.assertIn(self.core, naive["e99_0001_L"])
+
+        fixed_row, fixed = self.extract(mem, att=self.att_files(called_start, called_end))
+        self.assertEqual(fixed_row["flank_from"], "att_core")
+        self.assertEqual(fixed["e99_0001_L"], self.host_l[-2000:])
+        self.assertEqual(fixed["e99_0001_R"], self.host_r[:2000])
+
+    def test_truncated_flank_is_reported_not_hidden(self):
+        # 548 of 922 copies in one cohort sat within 1,200 bp of a contig edge. A short flank
+        # has to read as a short flank.
+        mem = self.members(201, self.true_end)       # only 200 bp of host on the left
+        row, recs = self.extract(mem, min_flank=300)
+        self.assertEqual(row["left_bp"], "200")
+        self.assertEqual(row["both_usable"], "no")
+        self.assertNotIn("e99_0001_L", recs)         # too little to select on
+        self.assertIn("e99_0001_R", recs)
+
+
+class SelectReferences(unittest.TestCase):
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.flank = write(self.tmp / "ft.tsv",
+            "element\tspecies\tseq_name\tbin\tcontig\tflank_from\tcore_len\tleft_bp\tright_bp\tboth_usable\n"
+            "e99_0001\tEnterococcus faecalis\tx\tb1\tc1\tatt_core\t19\t2000\t2000\tyes\n")
+
+    def hits(self, lines, species="Enterococcus_faecalis"):
+        return write(self.tmp / ("%s.tsv" % species), "".join(lines))
+
+    def hit(self, q, subj, pident, length, qlen=2000):
+        return "%s\t%s\t%s\t%d\t%d\t3000000\t1\t%d\t1\t%d\t0.0\t%d\tsome strain\n" % (
+            q, subj, pident, length, qlen, length, length, length)
+
+    def select(self, hits, cap=50):
+        o, acc = self.tmp / "p.tsv", self.tmp / "a.txt"
+        run("select_references.py", "--hits", hits, "--flank-table", self.flank,
+            "--max-per-element", cap, "--out", o, "--out-accessions", acc)
+        return tsv(o), pathlib.Path(acc).read_text().split()
+
+    def test_one_sided_hit_is_not_a_panel_member(self):
+        # With one flank there is no gap, and the gap is what says whether the element is there.
+        h = self.hits([self.hit("e99_0001_L", "CP000001.1", "99.9", 2000)])
+        panel, acc = self.select(h)
+        self.assertEqual(panel[0]["both_flanks"], "no")
+        self.assertEqual(panel[0]["selected"], "no")
+        self.assertEqual(acc, [])
+
+    def test_both_flanks_selects_and_ranks_on_the_weaker_side(self):
+        h = self.hits([
+            self.hit("e99_0001_L", "CP000001.1", "100.0", 2000),
+            self.hit("e99_0001_R", "CP000001.1", "96.0", 2000),
+            self.hit("e99_0001_L", "CP000002.1", "99.0", 2000),
+            self.hit("e99_0001_R", "CP000002.1", "99.0", 2000),
+        ])
+        panel, acc = self.select(h)
+        sel = sorted([r for r in panel if r["selected"] == "yes"], key=lambda r: int(r["rank"]))
+        # CP000002 comes first: its weaker side is 99.0 against CP000001's 96.0, though
+        # CP000001 has a perfect left flank. Averaging would have put CP000001 first.
+        self.assertEqual([r["subject"] for r in sel], ["CP000002.1", "CP000001.1"])
+        self.assertEqual(sorted(acc), ["CP000001.1", "CP000002.1"])
+        self.assertEqual({r["n_candidates"] for r in sel}, {"2"})
+
+    def test_cap_keeps_the_denominator(self):
+        lines = []
+        for i in range(1, 6):
+            lines.append(self.hit("e99_0001_L", "CP00000%d.1" % i, "99.0", 2000))
+            lines.append(self.hit("e99_0001_R", "CP00000%d.1" % i, "99.0", 2000))
+        panel, acc = self.select(self.hits(lines), cap=2)
+        sel = [r for r in panel if r["selected"] == "yes"]
+        self.assertEqual(len(sel), 2)
+        self.assertEqual({r["n_candidates"] for r in sel}, {"5"})
+
+    def test_cap_spans_the_identity_range_instead_of_its_top(self):
+        # Taking the closest matches selects the strains most like ours, which are the likeliest
+        # carriers, and the panel exists to find non-carriers. On one real element 172 sequences
+        # carried both flanks and the top 50 were all at 100 per cent identity.
+        lines = []
+        for i in range(10):
+            pid = "%.1f" % (100.0 - i * 0.4)
+            lines.append(self.hit("e99_0001_L", "CP0000%02d.1" % i, pid, 2000))
+            lines.append(self.hit("e99_0001_R", "CP0000%02d.1" % i, pid, 2000))
+        panel, _ = self.select(self.hits(lines), cap=3)
+        sel = sorted([r for r in panel if r["selected"] == "yes"],
+                     key=lambda r: int(r["rank"]))
+        self.assertEqual([r["identity_rank"] for r in sel], ["1", "5", "10"])
+        self.assertEqual([r["min_pident"] for r in sel], ["100.0", "98.4", "96.4"])
+
+    def test_weak_alignment_is_dropped_before_ranking(self):
+        h = self.hits([
+            self.hit("e99_0001_L", "CP000001.1", "99.0", 2000),
+            self.hit("e99_0001_R", "CP000001.1", "99.0", 800),    # 40 % of the flank
+        ])
+        panel, acc = self.select(h)
+        self.assertEqual(panel[0]["both_flanks"], "no")
+        self.assertEqual(acc, [])
+
+
 if __name__ == "__main__":
     unittest.main()
