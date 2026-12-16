@@ -90,12 +90,16 @@ strains most like our own, which are the likeliest carriers, and the panel exist
 non-carriers. `n_candidates` carries the denominator, so "5 genomes" cannot be read as "5 exist"
 when it was "5 of 300 taken".
 
-Set `NCBI_API_KEY` (or `NCBI_APIKEY`) in the launching shell and raise `--flank_forks`: NCBI
-asks an automated client without a key to submit one search at a time, and a search takes
-minutes, so a whole catalogue is otherwise an overnight job. The key is forwarded into each task
-through the environment and never as an argument, so it stays out of `.command.sh` and process
-listings; it is sent to NCBI and nowhere else. `reference_accessions.txt` is the input to the
-fetch step, which runs after this one.
+One search takes about seven minutes, and an API key does not change that — measured on the same
+query, 6 min 56 s with a key and 6 min 56 s without. The key raises how many *requests* NCBI
+allows, not how long its BLAST queue takes, so a catalogue-wide search is paced by the BLAST URL
+API's own guidance instead: one submission per 10 s, and volumes above ~50 searches run outside
+US business hours. For 112 species that is an off-hours job, not a concurrent one, which is why
+`--flank_forks` stays at 1 unless you have reason to raise it. Set `NCBI_API_KEY` (or
+`NCBI_APIKEY`) anyway: it is correct practice, and it does raise the rate for the E-utilities the
+fetch step uses. The key is forwarded into each task through the environment and never as an
+argument, so it stays out of `.command.sh` and process listings; it goes to NCBI and nowhere
+else. `reference_accessions.txt` is the input to the fetch step, which runs after this one.
 
 Clustering identity defaults to 99 %, not the 95 % species boundary: an element is used as a
 marker of one integration event in one host lineage, and at 95 % distinct integrations in
@@ -318,7 +322,7 @@ Combine: `-profile singularity,slurm`.
 | `--flank_min_qcov` | 70.0 | minimum per cent of the flank that must align |
 | `--max_references_per_element` | 50 | cap, filled across the identity range |
 | `--flank_poll_seconds` | 30 | seconds between polls of a submitted search |
-| `--flank_forks` | 1 | searches at once; raise only with an NCBI API key |
+| `--flank_forks` | 1 | searches at once; a key does not make one search faster |
 | `--characterize` | false | with `--samplesheet`, run CHARACTERIZE on the vOTU catalogue |
 | `--characterize_quality` | `High-quality,Complete` | CheckV classes annotated by CHARACTERIZE, or `all` |
 | `--pharokka_db` | null | Pharokka DB dir; enables Pharokka + TransTermHP |

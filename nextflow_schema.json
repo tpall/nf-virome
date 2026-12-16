@@ -272,7 +272,7 @@
                     "default": 1,
                     "minimum": 1,
                     "description": "Flank searches submitted to NCBI at once.",
-                    "help_text": "NCBI asks an automated client without an API key to submit one at a time. With NCBI_API_KEY or NCBI_APIKEY set in the launching shell a few are allowed, which is the difference between an overnight run over a whole catalogue and an afternoon one. The key is forwarded through the task environment and never as an argument."
+                    "help_text": "An API key does not shorten one search: measured on the same query, 6 min 56 s with a key and 6 min 56 s without, because the key raises how many requests NCBI allows and not how long its BLAST queue takes. The BLAST URL API asks for one submission per 10 s and for volumes above about 50 searches to run outside US business hours, so a catalogue-wide run is an off-hours job rather than a concurrent one. The key is still forwarded, through the task environment and never as an argument, because the fetch step's E-utilities calls do benefit from it."
                 }
             }
         },

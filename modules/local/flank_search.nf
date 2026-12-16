@@ -7,8 +7,10 @@ process FLANK_SEARCH {
     // One species per task. The search runs at NCBI so that nothing is downloaded to find out
     // which strains share a site: the alternative is pulling 10,336 complete Escherichia coli
     // genomes to find the dozens that do. NCBI's usage guidelines ask an automated client
-    // without an API key to submit one search at a time, so flank_forks defaults to 1 and is
-    // raised only when a key is set. The key reaches the task through the environment
+    // to submit one search per 10 s and to run volumes above about 50 searches outside US
+    // business hours, so flank_forks defaults to 1. An API key does not shorten a search (6 min
+    // 56 s with and without, same query); it raises the request rate, which matters to the
+    // fetch step and not here. The key reaches the task through the environment
     // (nextflow.config), never as an argument.
     maxForks params.flank_forks
     // A search that cannot be made to finish must not take the run down with it: the species
