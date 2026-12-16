@@ -10,6 +10,8 @@ include { HOST_IPHOP   } from './subworkflows/host_iphop'
 include { SUMMARIZE    } from './subworkflows/summarize'
 include { LIFESTYLE    } from './subworkflows/lifestyle'
 include { CHARACTERIZE } from './subworkflows/characterize'
+include { PROPHAGE     } from './subworkflows/prophage'
+include { SCREEN       } from './subworkflows/screen'
 include { validateParameters } from 'plugin/nf-schema'
 
 // Two entry points: --samplesheet runs the full discovery pipeline (Stages 1-6, plus
@@ -18,15 +20,22 @@ include { validateParameters } from 'plugin/nf-schema'
 workflow {
     validateParameters()   // --help is answered by nf-schema (validation.help in nextflow.config)
 
-    if (params.catalog && params.samplesheet) {
-        error "Give either --samplesheet (full pipeline) or --catalog (characterisation only), not both"
+    def given = [ samplesheet: params.samplesheet, catalog: params.catalog,
+                  bins: params.bins, screen_runs: params.screen_runs ]
+                    .findAll { k, v -> v }.keySet()
+    if (given.size() > 1) {
+        error "Give exactly one of --samplesheet (full pipeline), --catalog (characterisation only), --bins (prophages in assembled genomes) or --screen_runs (carriage of a known panel in another cohort); got: ${given.join(', ')}"
     }
     if (params.catalog) {
         CHARACTERIZE_CATALOG(Channel.value(file(params.catalog, checkIfExists: true)))
+    } else if (params.bins) {
+        PROPHAGE_BINS()
+    } else if (params.screen_runs) {
+        SCREEN_COHORT()
     } else if (params.samplesheet) {
         VIROME()
     } else {
-        error "Missing input: --samplesheet (CSV with: sample, contigs, reads_1, reads_2, bins_dir, single_end) or --catalog (phage FASTA)"
+        error "Missing input: --samplesheet (CSV with: sample, contigs, reads_1, reads_2, bins_dir, single_end), --catalog (phage FASTA), --bins (CSV with: sample, bins_dir) or --screen_runs (CSV with: run, fastq_1, fastq_2, base_count)"
     }
 }
 
@@ -43,6 +52,124 @@ workflow CHARACTERIZE_CATALOG {
         params.rfam_db     ? file(params.rfam_db,     checkIfExists: true) : null,
         params.characterize_quality,
         params.rfam_chunk_size
+    )
+}
+
+// Carriage of a panel of known elements in a cohort whose reads live in a public archive.
+// The sheet carries a run and its reads; every other column a cohort has -- infant, day of life,
+// case status, day of onset -- stays in that cohort's own sheet and is joined to these tables on
+// read, so the screen holds no second copy of a clinical table to go stale against the first.
+workflow SCREEN_COHORT {
+    main:
+    runs = Channel
+        .fromPath(params.screen_runs, checkIfExists: true)
+        .splitCsv(header: true)
+        .map { row ->
+            if (!row.run || !row.fastq_1) {
+                error "${params.screen_runs}: every row needs run and fastq_1; got ${row}"
+            }
+            // Reads may be local paths or URLs; Nextflow stages either into the task that
+            // measures them, which is what keeps a cohort's reads from outliving their tasks.
+            def r1 = file(row.fastq_1)
+            def r2 = row.fastq_2 ? file(row.fastq_2) : null
+            [ [ id: row.run, single_end: !r2, base_count: (row.base_count ?: 0) as long ],
+              r2 ? [ r1, r2 ] : [ r1 ] ]
+        }
+
+    SCREEN(
+        runs,
+        file(params.screen_panel, checkIfExists: true),
+        params.screen_replicon ? file(params.screen_replicon, checkIfExists: true)
+                               : file("${projectDir}/assets/NO_FILE", checkIfExists: true),
+        params.screen_target_pairs,
+        params.screen_ori,
+        params.screen_ter,
+        params.screen_min_breadth
+    )
+}
+
+workflow PROPHAGE_BINS {
+
+    // --bins is a CSV with sample and bins_dir. Bins are scoped to the <sample>_bin<N> files
+    // the row owns, for the two reasons spelled out at Stage 4 in VIROME below: bin names
+    // repeat verbatim across assembly runs, and a bins_dir usually also holds bins for
+    // samples outside this sheet.
+    bins_ch = Channel
+        .fromPath(params.bins, checkIfExists: true)
+        .splitCsv(header: true)
+        .map { row -> tuple(row.sample, row.bins_dir) }
+        .filter { id, d -> d != null && d.toString().trim() != '' }
+        .unique()
+        .map { id, d ->
+            def dir = file(d, checkIfExists: true)
+            def prefix = "${id}_bin"
+            def found = dir.list()
+                .findAll { fn ->
+                    def base = fn
+                    if (base.endsWith('.gz')) base = base.substring(0, base.length() - 3)
+                    def dot = base.lastIndexOf('.')
+                    if (dot < 0) return false
+                    if (!(base.substring(dot) in ['.fa', '.fasta', '.fna'])) return false
+                    base = base.substring(0, dot)
+                    if (!base.startsWith(prefix)) return false
+                    return base.substring(prefix.length()).isInteger()
+                }
+                .collect { dir.resolve(it) }
+            [ [ id: id ], found ]
+        }
+        .filter { meta, found -> found.size() > 0 }
+
+    // An empty channel here would run the whole subworkflow on nothing and still report
+    // success, which is how a bin-name bug once hid an entire stage.
+    bins_ch = bins_ch.ifEmpty {
+        error "No bin FASTA matched <sample>_bin<N> in any bins_dir of ${params.bins}. Check the sheet's bins_dir column and the bin naming."
+    }
+
+    // Excision needs reads, which the --bins entry point does not otherwise take: the
+    // genomes say where an element sits, only the reads say whether it has left.
+    excision_reads = params.excision_reads
+        ? Channel.fromPath(params.excision_reads, checkIfExists: true)
+            .splitCsv(header: true)
+            .map { row ->
+                def r2 = row.fastq_2 ? file(row.fastq_2, checkIfExists: true) : null
+                [ [ id: row.sample, single_end: !r2 ],
+                  r2 ? [ file(row.fastq_1, checkIfExists: true), r2 ]
+                     : [ file(row.fastq_1, checkIfExists: true) ] ]
+            }
+        : Channel.empty()
+
+    PROPHAGE(
+        bins_ch,
+        file(params.genomad_db,  checkIfExists: true),
+        file(params.checkv_db,   checkIfExists: true),
+        file(params.pharokka_db, checkIfExists: true),
+        params.recombinase_hmm,
+        params.bin_taxonomy,
+        params.att_window,
+        params.att_min_core,
+        params.att_chance_floor,
+        params.flank_search,
+        params.flank_bp,
+        params.min_flank_bp,
+        params.flank_blast_db,
+        params.flank_max_targets,
+        params.flank_poll_seconds,
+        params.flank_min_pident,
+        params.flank_min_qcov,
+        params.max_references_per_element,
+        params.reference_margin_bp,
+        params.reference_max_window,
+        params.site_max_empty,
+        params.site_carrier_tolerance,
+        excision_reads,
+        params.excision_elements,
+        params.excision_snap_window,
+        params.excision_combined,
+        params.element_min_ani,
+        params.element_min_af,
+        params.locus_min_ani,
+        params.locus_min_af,
+        params.element_prefix
     )
 }
 

@@ -1,227 +1,489 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/tpall/nf-virome/main/nextflow_schema.json",
-  "title": "nf-virome parameters",
-  "description": "Viral identification, clustering, quantification, host coupling, lifestyle, AMG summary and genome characterisation.",
-  "type": "object",
-  "$defs": {
-    "input_output": {
-      "title": "Input/output",
-      "type": "object",
-      "description": "Give --samplesheet (full pipeline) or --catalog (characterisation only).",
-      "properties": {
-        "samplesheet": {
-          "type": "string",
-          "description": "CSV: sample, contigs, reads_1[, reads_2, bins_dir, single_end].",
-          "format": "file-path",
-          "exists": true
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/tpall/nf-virome/main/nextflow_schema.json",
+    "title": "nf-virome parameters",
+    "description": "Viral identification, clustering, quantification, host coupling, lifestyle, AMG summary and genome characterisation.",
+    "type": "object",
+    "$defs": {
+        "input_output": {
+            "title": "Input/output",
+            "type": "object",
+            "description": "Give --samplesheet (full pipeline) or --catalog (characterisation only).",
+            "properties": {
+                "samplesheet": {
+                    "type": "string",
+                    "description": "CSV: sample, contigs, reads_1[, reads_2, bins_dir, single_end].",
+                    "format": "file-path",
+                    "exists": true
+                },
+                "catalog": {
+                    "type": "string",
+                    "description": "Phage catalogue FASTA; runs CHARACTERIZE only.",
+                    "format": "file-path",
+                    "exists": true
+                },
+                "outdir": {
+                    "type": "string",
+                    "description": "Output directory.",
+                    "default": "results",
+                    "format": "directory-path"
+                },
+                "bins": {
+                    "type": "string",
+                    "format": "file-path",
+                    "mime_type": "text/csv",
+                    "description": "CSV with columns sample and bins_dir: run PROPHAGE on prophages integrated in assembled genomes.",
+                    "help_text": "Bins are taken as the <sample>_bin<N> files each row owns, so a bins_dir shared by several cohorts does not widen the run. Mutually exclusive with --samplesheet and --catalog."
+                }
+            }
         },
-        "catalog": {
-          "type": "string",
-          "description": "Phage catalogue FASTA; runs CHARACTERIZE only.",
-          "format": "file-path",
-          "exists": true
+        "databases": {
+            "title": "Databases",
+            "type": "object",
+            "description": "Set per environment; optional stages run only when their database is set.",
+            "properties": {
+                "genomad_db": {
+                    "type": "string",
+                    "description": "geNomad database directory.",
+                    "format": "directory-path",
+                    "exists": true
+                },
+                "checkv_db": {
+                    "type": "string",
+                    "description": "CheckV database directory (v1.5).",
+                    "format": "directory-path",
+                    "exists": true
+                },
+                "phabox_db": {
+                    "type": "string",
+                    "description": "PhaBOX2 database (Stage 5 LIFESTYLE).",
+                    "format": "directory-path",
+                    "exists": true
+                },
+                "iphop_db": {
+                    "type": "string",
+                    "description": "iPHoP database (Stage 4b HOST_IPHOP).",
+                    "format": "directory-path",
+                    "exists": true
+                },
+                "pharokka_db": {
+                    "type": "string",
+                    "description": "Pharokka database (CHARACTERIZE: Pharokka + TransTermHP).",
+                    "format": "directory-path",
+                    "exists": true
+                },
+                "rfam_db": {
+                    "type": "string",
+                    "description": "Directory with cmpress-ed Rfam.cm and Rfam.clanin (CHARACTERIZE: Rfam scan).",
+                    "format": "directory-path",
+                    "exists": true
+                }
+            }
         },
-        "outdir": {
-          "type": "string",
-          "description": "Output directory.",
-          "default": "results",
-          "format": "directory-path"
-        }
-      }
-    },
-    "databases": {
-      "title": "Databases",
-      "type": "object",
-      "description": "Set per environment; optional stages run only when their database is set.",
-      "properties": {
-        "genomad_db": {
-          "type": "string",
-          "description": "geNomad database directory.",
-          "format": "directory-path",
-          "exists": true
+        "identification": {
+            "title": "Identification and clustering",
+            "type": "object",
+            "description": "Stage 1-3 thresholds.",
+            "properties": {
+                "min_length": {
+                    "type": "integer",
+                    "description": "Minimum viral contig length (bp).",
+                    "default": 5000,
+                    "minimum": 0
+                },
+                "keep_quality": {
+                    "type": "string",
+                    "description": "CheckV classes kept after identification.",
+                    "default": "Medium-quality,High-quality,Complete"
+                },
+                "votu_min_ani": {
+                    "type": "number",
+                    "description": "vOTU clustering ANI (%, MIUViG 95).",
+                    "default": 95.0,
+                    "minimum": 0,
+                    "maximum": 100
+                },
+                "votu_min_af": {
+                    "type": "number",
+                    "description": "vOTU clustering aligned fraction of the shorter sequence (%, MIUViG 85).",
+                    "default": 85.0,
+                    "minimum": 0,
+                    "maximum": 100
+                },
+                "coverm_min_covered_fraction": {
+                    "type": "number",
+                    "description": "CoverM minimum covered fraction.",
+                    "default": 0.7,
+                    "minimum": 0,
+                    "maximum": 1
+                },
+                "coverm_min_read_pid": {
+                    "type": "number",
+                    "description": "CoverM minimum read identity.",
+                    "default": 0.95,
+                    "minimum": 0,
+                    "maximum": 1
+                },
+                "skip_host_couple": {
+                    "type": "boolean",
+                    "description": "Skip Stage 4 (CRISPR-spacer host coupling).",
+                    "default": false
+                }
+            }
         },
-        "checkv_db": {
-          "type": "string",
-          "description": "CheckV database directory (v1.5).",
-          "format": "directory-path",
-          "exists": true
+        "prophage": {
+            "title": "Prophage calling",
+            "type": "object",
+            "description": "Thresholds for PROPHAGE (--bins): what counts as one element, and when several elements are one chromosomal locus.",
+            "properties": {
+                "element_min_ani": {
+                    "type": "number",
+                    "default": 99.0,
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Per cent identity for two copies to be one element.",
+                    "help_text": "99, not the 95 per cent species boundary: an element is a marker of one integration event in one host lineage, and at 95 per cent distinct integrations in related strains merge."
+                },
+                "element_min_af": {
+                    "type": "number",
+                    "default": 85.0,
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Per cent alignment fraction of the shorter copy for two copies to be one element."
+                },
+                "locus_min_ani": {
+                    "type": "number",
+                    "default": 95.0,
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Per cent identity for two elements to be one chromosomal locus."
+                },
+                "locus_min_af": {
+                    "type": "number",
+                    "default": 20.0,
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Per cent alignment fraction for two elements to be one chromosomal locus.",
+                    "help_text": "Deliberately below the species threshold. Carriers of one locus hold different module combinations, so identity stays inside a species while alignment fraction does not: measured on one such locus, 96-99 per cent identity at 37 per cent alignment. This also sets skani's --min-af in this entry point, so the evidence is not discarded before the grouping step sees it."
+                },
+                "element_prefix": {
+                    "type": "string",
+                    "default": "e99",
+                    "description": "Prefix for element ids, e.g. e99 for a 99 per cent catalogue."
+                },
+                "bin_taxonomy": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "TSV of bin to host species. Without it the host columns are empty."
+                },
+                "recombinase_hmm": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "HMM library of recombinase families, scanned to widen the integrase and excisionase calls.",
+                    "help_text": "PHROGs leaves some recombinases unnamed. The union of the two methods is the right direction for a presence claim and the conservative one for an absence claim. Without this file the machinery call is PHROGs-only and its absences are weaker."
+                },
+                "att_window": {
+                    "type": "integer",
+                    "default": 1200,
+                    "minimum": 50,
+                    "description": "bp either side of a boundary searched for the att core.",
+                    "help_text": "Has to cover how wrong the called boundary is: where the true boundary is known, the called start sits up to 1,002 bp inside the element, so 600 bp cannot reach the core. Widening costs specificity, which is why every candidate is reported with its distance from its own boundary."
+                },
+                "att_min_core": {
+                    "type": "integer",
+                    "default": 8,
+                    "minimum": 4,
+                    "description": "Shortest exact repeat reported as a candidate core."
+                },
+                "att_chance_floor": {
+                    "type": "integer",
+                    "default": 13,
+                    "minimum": 4,
+                    "description": "Repeat length at which a core counts as evidence.",
+                    "help_text": "Two random windows of this size share 8 to 12 bp. Shorter candidates stay in the table with above_chance_floor = no, because an element with only chance-level repeats is a different statement from one nothing was searched for."
+                }
+            }
         },
-        "phabox_db": {
-          "type": "string",
-          "description": "PhaBOX2 database (Stage 5 LIFESTYLE).",
-          "format": "directory-path",
-          "exists": true
+        "flank_search": {
+            "title": "Flank search",
+            "type": "object",
+            "description": "Find each element's integration site in public sequence. The element's flanking host sequence is the query and the hits are the panel, so nothing is downloaded to find out which strains share the site.",
+            "properties": {
+                "flank_search": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Search public sequence for each element's flanking host region.",
+                    "help_text": "A reference panel cannot be chosen by counting: one species holds thousands of strains (470,418 Escherichia coli assemblies, 10,336 of them complete) and whether a strain shares an element's site is a property of that chromosome. The flank selects the strains; the fetch comes afterwards."
+                },
+                "flank_bp": {
+                    "type": "integer",
+                    "default": 2000,
+                    "minimum": 100,
+                    "description": "bp of host sequence taken each side of the element as the query."
+                },
+                "min_flank_bp": {
+                    "type": "integer",
+                    "default": 300,
+                    "minimum": 50,
+                    "description": "Below this a flank is not searched; it would select on too little.",
+                    "help_text": "In one cohort 548 of 922 copies sat within 1,200 bp of a contig edge, because a lower-coverage genome is not intact enough in a bin. The copy used per element is the one with the most room, and what was available is reported."
+                },
+                "flank_blast_db": {
+                    "type": "string",
+                    "default": "core_nt",
+                    "description": "Remote BLAST database searched."
+                },
+                "flank_max_targets": {
+                    "type": "integer",
+                    "default": 500,
+                    "minimum": 1,
+                    "description": "BLAST -max_target_seqs per species search."
+                },
+                "flank_min_pident": {
+                    "type": "number",
+                    "default": 95.0,
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Minimum per cent identity of a flank alignment."
+                },
+                "flank_min_qcov": {
+                    "type": "number",
+                    "default": 70.0,
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Minimum per cent of the flank that must align."
+                },
+                "max_references_per_element": {
+                    "type": "integer",
+                    "default": 50,
+                    "minimum": 1,
+                    "description": "Cap on sequences selected per element, ranked by the weaker flank.",
+                    "help_text": "A conserved locus can be hit by thousands of strains and a rare one by five. The cap is filled by even spacing down the ranked list rather than from its top: flank identity does not predict carriage (measured, carriers and empty sites of one element both ran 99.95 to 100 per cent, which follows from the flank being host sequence), but the top of a list where almost everything sits at 100 per cent is a clonal slice rather than a sample of the species. n_candidates keeps '5 genomes' from being read as '5 exist' when it was '5 of 300 taken'."
+                },
+                "flank_poll_seconds": {
+                    "type": "integer",
+                    "default": 30,
+                    "minimum": 10,
+                    "description": "Seconds between polls of a submitted search.",
+                    "help_text": "NCBI's usage guidelines for this API ask automated clients not to poll more often."
+                },
+                "flank_forks": {
+                    "type": "integer",
+                    "default": 1,
+                    "minimum": 1,
+                    "description": "Flank searches submitted to NCBI at once.",
+                    "help_text": "An API key does not shorten one search: measured on the same query, 6 min 56 s with a key and 6 min 56 s without, because the key raises how many requests NCBI allows and not how long its BLAST queue takes. The BLAST URL API asks for one submission per 10 s and for volumes above about 50 searches to run outside US business hours, so a catalogue-wide run is an off-hours job rather than a concurrent one. The key is still forwarded, through the task environment and never as an argument, because the fetch step's E-utilities calls do benefit from it."
+                },
+                "reference_margin_bp": {
+                    "type": "integer",
+                    "default": 3000,
+                    "minimum": 0,
+                    "description": "bp fetched each side of the span the two flanks cover.",
+                    "help_text": "Only the site is fetched, never the genome. The panel can run to tens of thousands of bacterial chromosomes of three to five megabases, and the question concerns a few kb per sequence."
+                },
+                "reference_max_window": {
+                    "type": "integer",
+                    "default": 200000,
+                    "minimum": 1000,
+                    "description": "A span wider than this is not treated as a site."
+                },
+                "site_max_empty": {
+                    "type": "integer",
+                    "default": 200,
+                    "minimum": 0,
+                    "description": "Gap between the flanks, in bp, at or below which the site counts as empty.",
+                    "help_text": "The gap sequence of an empty site is the rejoined junction, and the only direct read of the att core: a carrier holds two copies of the core and neither can be told from the other."
+                },
+                "site_carrier_tolerance": {
+                    "type": "number",
+                    "default": 0.2,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Fraction of the element's length by which a carrier's gap may differ."
+                }
+            }
         },
-        "iphop_db": {
-          "type": "string",
-          "description": "iPHoP database (Stage 4b HOST_IPHOP).",
-          "format": "directory-path",
-          "exists": true
-        },
-        "pharokka_db": {
-          "type": "string",
-          "description": "Pharokka database (CHARACTERIZE: Pharokka + TransTermHP).",
-          "format": "directory-path",
-          "exists": true
-        },
-        "rfam_db": {
-          "type": "string",
-          "description": "Directory with cmpress-ed Rfam.cm and Rfam.clanin (CHARACTERIZE: Rfam scan).",
-          "format": "directory-path",
-          "exists": true
-        }
-      }
-    },
-    "identification": {
-      "title": "Identification and clustering",
-      "type": "object",
-      "description": "Stage 1-3 thresholds.",
-      "properties": {
-        "min_length": {
-          "type": "integer",
-          "description": "Minimum viral contig length (bp).",
-          "default": 5000,
-          "minimum": 0
-        },
-        "keep_quality": {
-          "type": "string",
-          "description": "CheckV classes kept after identification.",
-          "default": "Medium-quality,High-quality,Complete"
-        },
-        "votu_min_ani": {
-          "type": "number",
-          "description": "vOTU clustering ANI (%, MIUViG 95).",
-          "default": 95.0,
-          "minimum": 0,
-          "maximum": 100
-        },
-        "votu_min_af": {
-          "type": "number",
-          "description": "vOTU clustering aligned fraction of the shorter sequence (%, MIUViG 85).",
-          "default": 85.0,
-          "minimum": 0,
-          "maximum": 100
-        },
-        "coverm_min_covered_fraction": {
-          "type": "number",
-          "description": "CoverM minimum covered fraction.",
-          "default": 0.7,
-          "minimum": 0,
-          "maximum": 1
-        },
-        "coverm_min_read_pid": {
-          "type": "number",
-          "description": "CoverM minimum read identity.",
-          "default": 0.95,
-          "minimum": 0,
-          "maximum": 1
-        },
-        "skip_host_couple": {
-          "type": "boolean",
-          "description": "Skip Stage 4 (CRISPR-spacer host coupling).",
-          "default": false
-        }
-      }
-    },
-    "characterize": {
-      "title": "Genome characterisation",
-      "type": "object",
-      "description": "Genome structure of the catalogue (CHARACTERIZE).",
-      "properties": {
         "characterize": {
-          "type": "boolean",
-          "description": "With --samplesheet, also characterise the vOTU catalogue.",
-          "default": false
+            "title": "Genome characterisation",
+            "type": "object",
+            "description": "Genome structure of the catalogue (CHARACTERIZE).",
+            "properties": {
+                "characterize": {
+                    "type": "boolean",
+                    "description": "With --samplesheet, also characterise the vOTU catalogue.",
+                    "default": false
+                },
+                "characterize_quality": {
+                    "type": "string",
+                    "description": "CheckV classes to annotate (comma-separated) or 'all'.",
+                    "default": "High-quality,Complete"
+                },
+                "rfam_chunk_size": {
+                    "type": "integer",
+                    "description": "Genomes per cmscan task.",
+                    "default": 400,
+                    "minimum": 1
+                }
+            }
         },
-        "characterize_quality": {
-          "type": "string",
-          "description": "CheckV classes to annotate (comma-separated) or 'all'.",
-          "default": "High-quality,Complete"
+        "amg": {
+            "title": "AMG summary",
+            "type": "object",
+            "description": "External DRAM-v outputs joined in Stage 6.",
+            "properties": {
+                "dramv2_outdir": {
+                    "type": "string",
+                    "description": "DRAM-v run directory.",
+                    "format": "directory-path"
+                },
+                "dramv2_annotations": {
+                    "type": "string",
+                    "description": "Override: DRAM-v annotations_with_flags.tsv.",
+                    "format": "file-path"
+                },
+                "dramv2_summary": {
+                    "type": "string",
+                    "description": "Override: DRAM-v summarized_genomes.tsv.",
+                    "format": "file-path"
+                }
+            }
         },
-        "rfam_chunk_size": {
-          "type": "integer",
-          "description": "Genomes per cmscan task.",
-          "default": 400,
-          "minimum": 1
+        "resources": {
+            "title": "Resources and execution",
+            "type": "object",
+            "description": "",
+            "properties": {
+                "max_cpus": {
+                    "type": "integer",
+                    "description": "Resource ceiling (informational; use process.resourceLimits).",
+                    "default": 32
+                },
+                "max_memory": {
+                    "type": "string",
+                    "description": "Resource ceiling (informational).",
+                    "default": "256.GB"
+                },
+                "max_time": {
+                    "type": "string",
+                    "description": "Resource ceiling (informational).",
+                    "default": "72.h"
+                },
+                "array_size": {
+                    "type": "integer",
+                    "description": "SLURM job-array size for GENOMAD/CHECKV/COVERM (0 = off).",
+                    "default": 0,
+                    "minimum": 0
+                },
+                "queue_size": {
+                    "type": "integer",
+                    "description": "Executor queue size.",
+                    "default": 100,
+                    "minimum": 1
+                }
+            }
+        },
+        "excision": {
+            "title": "Excision",
+            "type": "object",
+            "description": "Measure whether an element leaves its site, from reads.",
+            "properties": {
+                "excision_reads": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "Samplesheet of reads: sample, fastq_1, fastq_2. Enables the stage.",
+                    "help_text": "The genomes say where an element sits; only reads say whether it has left. Each element becomes four contigs -- integrated, empty, circular, host -- and the counts are of reads spanning a named join, because an integrated copy and a free circular copy give the same depth over the same bases."
+                },
+                "excision_elements": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Comma-separated shortlist of elements; empty means every element a construct could be built for.",
+                    "help_text": "Every library is mapped against every reference, so this is libraries times elements mappings. Shortlist unless the catalogue is small."
+                },
+                "excision_snap_window": {
+                    "type": "integer",
+                    "default": 800,
+                    "minimum": 0,
+                    "description": "How far from a called edge to look for an att core copy."
+                },
+                "excision_combined": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "One reference holding every element instead of one per element.",
+                    "help_text": "Against a combined reference the members of a mosaic family take each other's reads: one library's 34 circular reads fell to 3 under a split reference, and 383 right junctions against no left ones at 2.5-fold carriage read as relative cross-mapping rather than carriage. Combine only when the reads must be streamed past once."
+                }
+            }
+        },
+        "screen": {
+            "title": "Cohort carriage screen",
+            "type": "object",
+            "description": "Screen another cohort's reads for carriage of a known element panel (--screen_runs).",
+            "properties": {
+                "screen_runs": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "CSV: run, fastq_1, fastq_2, base_count. Reads may be local paths or URLs."
+                },
+                "screen_panel": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "FASTA of the elements to screen for, one record each."
+                },
+                "screen_replicon": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "Closed chromosome for the origin-to-terminus depth gradient. Optional."
+                },
+                "screen_ori": {
+                    "type": "string",
+                    "description": "Origin window on the replicon as start-end."
+                },
+                "screen_ter": {
+                    "type": "string",
+                    "description": "Terminus window on the replicon as start-end."
+                },
+                "screen_target_pairs": {
+                    "type": "integer",
+                    "default": 1000000,
+                    "description": "Read pairs for the subsampled breadth table, the only one comparable across cohorts."
+                },
+                "screen_min_breadth": {
+                    "type": "number",
+                    "default": 50,
+                    "description": "Percent of an element covered to call it carried."
+                }
+            }
         }
-      }
     },
-    "amg": {
-      "title": "AMG summary",
-      "type": "object",
-      "description": "External DRAM-v outputs joined in Stage 6.",
-      "properties": {
-        "dramv2_outdir": {
-          "type": "string",
-          "description": "DRAM-v run directory.",
-          "format": "directory-path"
+    "allOf": [
+        {
+            "$ref": "#/$defs/input_output"
         },
-        "dramv2_annotations": {
-          "type": "string",
-          "description": "Override: DRAM-v annotations_with_flags.tsv.",
-          "format": "file-path"
+        {
+            "$ref": "#/$defs/databases"
         },
-        "dramv2_summary": {
-          "type": "string",
-          "description": "Override: DRAM-v summarized_genomes.tsv.",
-          "format": "file-path"
+        {
+            "$ref": "#/$defs/identification"
+        },
+        {
+            "$ref": "#/$defs/prophage"
+        },
+        {
+            "$ref": "#/$defs/flank_search"
+        },
+        {
+            "$ref": "#/$defs/characterize"
+        },
+        {
+            "$ref": "#/$defs/amg"
+        },
+        {
+            "$ref": "#/$defs/resources"
+        },
+        {
+            "$ref": "#/$defs/excision"
+        },
+        {
+            "$ref": "#/$defs/screen"
         }
-      }
-    },
-    "resources": {
-      "title": "Resources and execution",
-      "type": "object",
-      "description": "",
-      "properties": {
-        "max_cpus": {
-          "type": "integer",
-          "description": "Resource ceiling (informational; use process.resourceLimits).",
-          "default": 32
-        },
-        "max_memory": {
-          "type": "string",
-          "description": "Resource ceiling (informational).",
-          "default": "256.GB"
-        },
-        "max_time": {
-          "type": "string",
-          "description": "Resource ceiling (informational).",
-          "default": "72.h"
-        },
-        "array_size": {
-          "type": "integer",
-          "description": "SLURM job-array size for GENOMAD/CHECKV/COVERM (0 = off).",
-          "default": 0,
-          "minimum": 0
-        },
-        "queue_size": {
-          "type": "integer",
-          "description": "Executor queue size.",
-          "default": 100,
-          "minimum": 1
-        }
-      }
-    }
-  },
-  "allOf": [
-    {
-      "$ref": "#/$defs/input_output"
-    },
-    {
-      "$ref": "#/$defs/databases"
-    },
-    {
-      "$ref": "#/$defs/identification"
-    },
-    {
-      "$ref": "#/$defs/characterize"
-    },
-    {
-      "$ref": "#/$defs/amg"
-    },
-    {
-      "$ref": "#/$defs/resources"
-    }
-  ]
+    ]
 }

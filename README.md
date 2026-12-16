@@ -13,9 +13,91 @@ Generic Nextflow workflow for viral identification, clustering, quantification, 
 | **4b. HOST_IPHOP** | iPHoP (CRISPR + blast + k-mer/codon RF) | calibrated host genus/genome calls |
 | **5. LIFESTYLE** | PhaTYP (PhaBOX2) | per-vOTU temperate/virulent call |
 | **6. SUMMARIZE** | join external DRAM-v AMG tables | vOTU / sample AMG summaries |
+| **PROPHAGE** | geNomad on bins → CheckV trim → 99 % clustering → locus grouping → Pharokka + recombinase HMMs → att core → flank search → excision | `element_catalog.fa`, `element_members.tsv`, `locus_summary.tsv`, `element_machinery.tsv`, `att_core_summary.tsv`, `reference_panel.tsv`, `excision_summary.tsv` |
 | **CHARACTERIZE** | geNomad + CheckV on the catalogue → Pharokka (pyrodigal-gv, PHROGs, tRNAscan-SE, ARAGORN, MinCED) → TransTermHP, Infernal/Rfam | per-genome structure table `catalog_traits.tsv` |
 
 Stage 4 runs only if the samplesheet's `bins_dir` column is populated for at least one sample (skip with `--skip_host_couple`). Stage 4b runs only if `--iphop_db` is set. Stage 5 runs only if `--phabox_db` is set. Stage 6 runs only once the external DRAM-v tables exist (see below); it skips gracefully otherwise. Stages 4 and 4b are complementary: HOST_COUPLE gives high-confidence exact-spacer links against the study MAGs, HOST_IPHOP gives broad, calibrated coverage for the majority of vOTUs that carry no matching spacer.
+
+## Prophages in assembled genomes
+
+```bash
+nextflow run tpall/nf-virome -profile singularity \
+    --bins bins.csv \
+    --genomad_db DB --checkv_db DB --pharokka_db DB \
+    --bin_taxonomy gtdb_species.tsv \
+    --recombinase_hmm recombinase.hmm \
+    --outdir results
+```
+
+`bins.csv` has two columns, `sample` and `bins_dir`; the run takes the `<sample>_bin<N>` files
+each row owns, so a `bins_dir` shared by several cohorts does not widen it. `bins_dir` is an
+assembly workflow's refined-bin directory, so this entry point chains straight onto one:
+[aftekas](https://github.com/tpall/aftekas) writes `results/binrefine/final_bins`, and its
+GTDB-Tk summary is the `--bin_taxonomy` table.
+
+A prophage is defined by a host and a position, so this path differs from Stage 1 in four ways.
+
+- **CheckV trims before clustering**, because two genomes calling one element with different
+  edges do not reach the alignment fraction a species needs. In the free-virome path CheckV only
+  filters.
+- **Clustering is at 99 %**, not the 95 % species boundary: an element marks one integration
+  event in one host lineage.
+- **`LOCUS_MERGE` groups elements that share a position.** Carriers hold different module
+  combinations there, so one locus can still split across clusters. Report such a locus as
+  `n_samples_union` in `locus_summary.tsv`; the grouping is single-linkage and never replaces
+  the catalogue.
+- **`tier` separates phages from the rest.** `lysogenic` is an integrase with a terminase or a
+  capsid, `likely_lysogenic` one of those halves, `cryptic` none of the five functions.
+  `--recombinase_hmm` widens the recombinase calls with a Pfam scan.
+
+`ATT_CORE` runs with every `--bins` run and needs no extra input. It searches the genomes rather
+than the trimmed catalogue, because the core sits in the host sequence flanking the element.
+Candidates below `--att_chance_floor` (13 bp) stay in `att_core_candidates.tsv` flagged rather
+than dropped.
+
+![Why an empty-site construct must be anchored on the att core](docs/images/att-core-boundaries.svg)
+
+**`--flank_search` lets each element pick its own reference panel.** The element's flanking host
+sequence is the query, searched at NCBI against that species' sequence, and the sequences
+carrying **both** flanks are the panel; nothing is downloaded to find that out, and
+`reference_accessions.txt` is the input to the fetch step that follows. One search takes minutes
+and NCBI asks for one submission per 10 s, with volumes above ~50 outside US business hours, so
+this is an off-hours job and `--flank_forks` stays at 1. Set `NCBI_API_KEY` (or `NCBI_APIKEY`) in
+the launching shell: it is read from the environment, never passed as an argument, and it raises
+the rate for the fetch step's E-utilities calls.
+
+**`--excision_reads` measures whether an element leaves its site.** Each element becomes four
+contigs — `integrated`, `empty`, `circular`, `host` — and the counts are of reads spanning a
+named join at MAPQ 20. The circle is the direct evidence: its join exists in no chromosome and,
+unlike the empty site, it survives lytic induction. Every library is mapped against every
+element's own reference, so shortlist with `--excision_elements` unless the catalogue is small.
+A count with no depth inside the element is reported as an artefact and excluded, and `excises`
+needs more than one library.
+## Screen another cohort for carriage
+
+```bash
+nextflow run tpall/nf-virome -profile singularity \
+    --screen_runs runs.csv \
+    --screen_panel panel.fna \
+    --outdir results
+```
+
+`runs.csv` has `run`, `fastq_1`, `fastq_2` and `base_count`. The reads may be local paths or
+URLs; either is staged into the task that measures them and discarded with it, so a 600-run
+cohort costs disk for the runs in flight rather than for the cohort. `base_count` sets the
+subsampling stride and may be 0.
+
+Carriage, not induction: breadth survives depths that counting across a junction cannot. Breadth
+is measured twice, at full depth and from `--screen_target_pairs` pairs spread across the whole
+file, and only the subsampled table may be set beside another cohort, because breadth rises with
+depth. `--screen_min_breadth` (50 % by default) is applied when the per-run tables are collected,
+so it stays revisable after the reads are gone; the subsample is published for the same reason.
+Pass `--screen_replicon` with `--screen_ori` and `--screen_ter` as `start-end` to add the
+origin-to-terminus depth gradient of a closed chromosome.
+
+Outputs are in `screen/`: `screen.breadth.tsv`, `screen.breadth_sub.tsv`,
+`screen.carriage_summary.tsv`, the per-run tables, and `subsamples/`. The tables are keyed on the
+run alone — a cohort's clinical columns stay in its own sheet and are joined on read.
 
 ## Characterise an existing phage catalogue
 
@@ -57,10 +139,11 @@ nextflow run tpall/nf-virome -r v0.2.0 \
 
 ```bash
 nextflow run tpall/nf-virome -profile test,docker -stub   # wiring check, no databases (CI runs this)
+nextflow run tpall/nf-virome -profile test_prophage,docker -stub   # same, --bins entry point
 nextflow run tpall/nf-virome -profile test,singularity \
   --genomad_db DB --checkv_db DB --pharokka_db DB --rfam_db DIR \
   -c conf/test_real.config                           # real run on phiX174, T7, lambda (~32 GB for geNomad)
-python -m unittest discover -s tests                 # trait-script unit tests
+python -m unittest discover -s tests                 # trait and prophage script unit tests
 ```
 
 ## Quick start
@@ -213,6 +296,31 @@ Combine: `-profile singularity,slurm`.
 | `--iphop_db` | null | iPHoP DB dir; enables Stage 4b HOST_IPHOP |
 | `--phabox_db` | null | PhaBOX2 DB dir; enables Stage 5 LIFESTYLE |
 | `--dramv2_outdir` | null | external DRAM-v run dir; enables Stage 6 SUMMARIZE |
+| `--bins` | null | CSV (`sample`, `bins_dir`); runs PROPHAGE |
+| `--element_min_ani` | 99.0 | one integration event, not one species |
+| `--element_min_af` | 85.0 | shorter sequence |
+| `--locus_min_ani` | 95.0 | identity for one chromosomal locus |
+| `--locus_min_af` | 20.0 | alignment fraction for one locus; also skani's `--min-af` here |
+| `--element_prefix` | `e99` | element id prefix |
+| `--bin_taxonomy` | null | TSV bin → host species; without it host columns are empty |
+| `--recombinase_hmm` | null | HMM library widening the integrase/excisionase calls |
+| `--att_window` | 1200 | bp each side of a boundary searched for the att core |
+| `--att_min_core` | 8 | shortest repeat reported as a candidate |
+| `--att_chance_floor` | 13 | repeat length at which a core counts as evidence |
+| `--flank_search` | false | search public sequence for each element's integration site |
+| `--flank_bp` | 2000 | bp of host sequence taken each side as the query |
+| `--min_flank_bp` | 300 | below this a flank selects on too little |
+| `--flank_blast_db` | `core_nt` | remote BLAST database |
+| `--flank_max_targets` | 500 | hits requested per species search |
+| `--flank_min_pident` | 95.0 | minimum identity of a flank alignment |
+| `--flank_min_qcov` | 70.0 | minimum per cent of the flank that must align |
+| `--max_references_per_element` | 50 | cap, filled across the identity range |
+| `--flank_poll_seconds` | 30 | seconds between polls of a submitted search |
+| `--flank_forks` | 1 | searches at once; a key does not make one search faster |
+| `--excision_reads` | — | samplesheet of reads; enables the excision stage |
+| `--excision_elements` | all | shortlist, since every library maps against every reference |
+| `--excision_snap_window` | 800 | how far from a called edge to look for an att core copy |
+| `--excision_combined` | false | one reference for every element, at the cost of cross-mapping |
 | `--characterize` | false | with `--samplesheet`, run CHARACTERIZE on the vOTU catalogue |
 | `--characterize_quality` | `High-quality,Complete` | CheckV classes annotated by CHARACTERIZE, or `all` |
 | `--pharokka_db` | null | Pharokka DB dir; enables Pharokka + TransTermHP |
