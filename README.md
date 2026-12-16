@@ -109,8 +109,7 @@ The caller's edges sit **inside** the att cores, and not by a little. Across the
 where a core was found, the left core begins a median 444 bp before the called start and the
 right core ends a median 362 bp past the called end; the two offsets together are under 50 bp for
 none of them and over 1 kb for 45 %, and the figures are floors for the elements whose copy sits
-at the edge of the 1,200 bp search window. The element drawn above, `c99_0002` at 74 bp and
-381 bp, is one of the closer ones.
+at the edge of the 1,200 bp search window.
 
 Joining the two called flanks therefore puts hundreds of bases of element sequence across the
 join a read has to span, and leaves no core at the join at all — the cores are stranded to either
