@@ -23,11 +23,13 @@ copy puts the core in twice -- a sequence that exists nowhere -- and a read span
 attP junction then aligns with a core-length deletion instead of counting.
 
 BOUNDARIES COME FROM THE ATT CORE WHERE ONE IS KNOWN, not from the caller's edges, because the
-called edges sit INSIDE the cores. Measured on c99_0002: the left core begins 74 bp before the
-called start and the right core ends 381 bp past the called end. Joining the two called flanks
-therefore places 455 bp of element sequence, both cores among it, exactly across the join a read
-has to span -- where an excised chromosome carries host, one core, host. The construct matches
-nothing, and the empty site reads zero in every library. See docs/images/att-core-boundaries.svg. Without a core the caller's edges are kept, which still measures the integrated
+called edges sit INSIDE the cores. Across the 175 elements where a core was found, the left core
+begins a median 444 bp before the called start and the right core ends a median 362 bp past the
+called end; the two offsets together are under 50 bp for none of them and over 1 kb for 45 per
+cent. Joining the two called flanks therefore places hundreds of bases of element sequence --
+both cores among them -- across the join a read has to span, and leaves no core at the join at
+all, where an excised chromosome carries host, one core, host. The construct matches nothing and
+the empty site reads zero in every library. See docs/images/att-core-boundaries.svg. Without a core the caller's edges are kept, which still measures the integrated
 junctions and total depth.
 
 ONE REFERENCE PER ELEMENT BY DEFAULT. Mapping every element against one combined reference lets
