@@ -503,9 +503,10 @@ class SelectReferences(unittest.TestCase):
         self.assertEqual({r["n_candidates"] for r in sel}, {"5"})
 
     def test_cap_spans_the_identity_range_instead_of_its_top(self):
-        # Taking the closest matches selects the strains most like ours, which are the likeliest
-        # carriers, and the panel exists to find non-carriers. On one real element 172 sequences
-        # carried both flanks and the top 50 were all at 100 per cent identity.
+        # Not because close matches are likelier carriers -- measured, they are not -- but
+        # because the top of a list where almost everything sits at 100 per cent is a clonal
+        # slice rather than a sample of the species. On one real element 172 sequences carried
+        # both flanks and nearly all were at 100 per cent.
         lines = []
         for i in range(10):
             pid = "%.1f" % (100.0 - i * 0.4)
@@ -525,6 +526,105 @@ class SelectReferences(unittest.TestCase):
         panel, acc = self.select(h)
         self.assertEqual(panel[0]["both_flanks"], "no")
         self.assertEqual(acc, [])
+
+
+class ReferenceSites(unittest.TestCase):
+    """Occupied or empty, and the gap of an empty site is the rejoined junction."""
+
+    CORE = "AATTTCAGATGGGGAGTGG"
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.members = write(self.tmp / "m.tsv",
+            "element\tseq_name\tbin\tsample\tcontig\tstart\tend\tlength_bp\thost_species\tis_representative\n"
+            "e99_0001\tb1~c1|provirus_1_37207\tb1\tA\tc1\t1\t37207\t37207\tEnterococcus faecalis\tyes\n")
+        self.att = write(self.tmp / "a.tsv",
+            "element\tcopies\tcopies_searched\tcore_len\tcore\tcopies_agreeing\tmedian_boundary_error_bp\tabove_chance_floor\n"
+            "e99_0001\t8\t8\t19\t%s\t4\t436\tyes\n" % self.CORE)
+
+    def panel(self, rows):
+        head = ("element\tspecies\tsubject\tsides_hit\tboth_flanks\tmin_pident\tmin_qcov\t"
+                "rank\tidentity_rank\tn_candidates\tselected\tleft_sstart\tleft_send\t"
+                "right_sstart\tright_send\tstitle\n")
+        return write(self.tmp / "p.tsv", head + "".join(rows))
+
+    def row(self, subj, ls, le, rs, re_):
+        return ("e99_0001\tEnterococcus faecalis\t%s\tLR\tyes\t99.5\t100.0\t1\t1\t10\tyes\t"
+                "%d\t%d\t%d\t%d\tstrain x\n" % (subj, ls, le, rs, re_))
+
+    def windows(self, recs):
+        return write(self.tmp / "w.fna", "".join(">%s\n%s\n" % (n, s) for n, s in recs))
+
+    def run_sites(self, panel, windows):
+        wt = write(self.tmp / "wt.tsv",
+                   "element\tsubject\twindow_start\twindow_stop\twindow_bp\tstatus\n")
+        o, su = self.tmp / "s.tsv", self.tmp / "ss.tsv"
+        run("reference_sites.py", "--panel", panel, "--windows", windows, "--window-table", wt,
+            "--members", self.members, "--att-cores", self.att,
+            "--out", o, "--out-summary", su)
+        return tsv(o), tsv(su)
+
+    def test_empty_site_carrier_and_other_occupant(self):
+        p = self.panel([
+            # flanks 19 bp apart: the element is gone and the core is what is left
+            self.row("CP000001.1", 1000, 3000, 3020, 5020),
+            # flanks one element length apart
+            self.row("CP000002.1", 1000, 3000, 40208, 42208),
+            # something else holds the site
+            self.row("CP000003.1", 1000, 3000, 12000, 14000),
+        ])
+        import random
+        random.seed(3)
+        rnd = lambda n: "".join(random.choice("ACGT") for _ in range(n))
+        # the fetched window starts at 1 here, so window offsets equal subject coordinates
+        w = self.windows([("e99_0001|CP000001.1|1-6000",
+                           rnd(3000) + self.CORE + rnd(3000))])
+        sites, summary = self.run_sites(p, w)
+        cls = {r["subject"]: r["class"] for r in sites}
+        self.assertEqual(cls["CP000001.1"], "empty_site")
+        self.assertEqual(cls["CP000002.1"], "carrier")
+        self.assertEqual(cls["CP000003.1"], "other_occupant")
+        empty = [r for r in sites if r["class"] == "empty_site"][0]
+        self.assertEqual(empty["gap_seq"], self.CORE)
+        self.assertEqual(empty["core_in_gap"], "yes")
+        self.assertEqual(summary[0]["n_empty_site"], "1")
+        self.assertEqual(summary[0]["n_carrier"], "1")
+        self.assertEqual(summary[0]["core_confirmed"], "yes")
+
+    def test_opposite_strands_are_rearranged_not_a_gap(self):
+        # One flank forward and one reverse: the locus exists but is not collinear with ours, so
+        # the distance between them is not a gap and must not be read as one.
+        p = self.panel([self.row("CP000004.1", 1000, 3000, 5020, 3020)])
+        sites, _ = self.run_sites(p, self.windows([]))
+        self.assertEqual(sites[0]["class"], "rearranged")
+        self.assertEqual(sites[0]["gap_bp"], "")
+
+    def test_minus_strand_site_is_read_in_the_right_order(self):
+        # Both flanks on the minus strand: the right flank comes first along the subject, and the
+        # gap is between them all the same.
+        p = self.panel([self.row("CP000005.1", 5020, 3020, 3000, 1000)])
+        import random
+        random.seed(4)
+        rnd = lambda n: "".join(random.choice("ACGT") for _ in range(n))
+        core_rc = self.CORE.translate(str.maketrans("ACGT", "TGCA"))[::-1]
+        w = self.windows([("e99_0001|CP000005.1|1-6000", rnd(3000) + core_rc + rnd(3000))])
+        sites, _ = self.run_sites(p, w)
+        self.assertEqual(sites[0]["class"], "empty_site")
+        self.assertEqual(sites[0]["strand"], "same")
+        # reported on our own orientation, so it can be compared with the core directly
+        self.assertEqual(sites[0]["gap_seq"], self.CORE)
+        self.assertEqual(sites[0]["core_in_gap"], "yes")
+
+    def test_gap_without_the_core_is_reported_as_such(self):
+        p = self.panel([self.row("CP000006.1", 1000, 3000, 3020, 5020)])
+        import random
+        random.seed(9)
+        rnd = lambda n: "".join(random.choice("ACGT") for _ in range(n))
+        w = self.windows([("e99_0001|CP000006.1|1-6000", rnd(3000) + "GGGGGGGGGGGGGGGGGGG" + rnd(3000))])
+        sites, summary = self.run_sites(p, w)
+        self.assertEqual(sites[0]["class"], "empty_site")
+        self.assertEqual(sites[0]["core_in_gap"], "no")
+        self.assertEqual(summary[0]["core_confirmed"], "no")
 
 
 if __name__ == "__main__":

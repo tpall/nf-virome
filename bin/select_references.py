@@ -17,13 +17,15 @@ JUDGE BY THE WEAKER SIDE. A reference is only as good as its poorer flank match:
 flank next to a marginal right one gives a site whose far boundary is in doubt. Averaging the
 two would hide exactly that, so the thresholds apply to the minimum.
 
-FILL THE CAP ACROSS THE RANGE, NOT FROM ITS TOP. Identity is a threshold here, not a ranking.
-Taking the closest matches selects the strains most similar to our own, which are the strains
-most likely to carry the element -- and the panel exists to find the ones that do not, because
-an empty site is what shows the core as a single rejoined copy. Measured on one element: 172
-sequences carried both flanks and the top 50 by identity were all at 100 per cent, a clonal
-slice of one species. The cap is therefore filled by even spacing down the ranked list, so the
-panel spans from near-identical to merely same-species.
+FILL THE CAP ACROSS THE RANGE, NOT FROM ITS TOP. Identity is a threshold here, not a ranking,
+and the reason is narrower than it first appears. Flank identity does not predict carriage:
+measured on one element across 50 references, the 36 carriers ran 99.95 to 100 per cent and the
+14 empty sites ran 99.95 to 100 per cent, indistinguishable -- which follows from the flank
+being host sequence, with no part of the element in it. So spreading does not buy non-carriers.
+What it avoids is a clonal slice: 172 sequences carried both flanks of that element and almost
+all sat at 100 per cent, so the top of the list is not a sample of the species. On that element
+the spread happened to pick the same 50 the top would have, and it cost nothing to be right
+about it where the identities are spread out.
 
 REPORT THE DENOMINATOR. A conserved locus can be hit by thousands of strains and a rare one by
 five. n_candidates keeps "5 genomes" from being read as "5 genomes exist" when it was "5 of 300

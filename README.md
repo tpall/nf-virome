@@ -85,9 +85,11 @@ the panel; nothing is downloaded to find that out. The query is cut from outside
 where one was found, because element sequence in the query would select carriers only. A
 one-sided hit is reported but not selected — the gap between the flanks is what says whether the
 element is there. Thresholds apply to the weaker side, and `--max_references_per_element` is
-filled by even spacing down the ranked list rather than from its top: the closest matches are the
-strains most like our own, which are the likeliest carriers, and the panel exists to find
-non-carriers. `n_candidates` carries the denominator, so "5 genomes" cannot be read as "5 exist"
+filled by even spacing down the ranked list rather than from its top — not because the closest
+matches are likelier carriers (measured, they are not: across 50 references of one element the 36
+carriers and the 14 empty sites both ran 99.95–100 %, which follows from the flank being host
+sequence) but because the top of a list where almost everything sits at 100 % is a clonal slice
+rather than a sample of the species. `n_candidates` carries the denominator, so "5 genomes" cannot be read as "5 exist"
 when it was "5 of 300 taken".
 
 One search takes about seven minutes, and an API key does not change that — measured on the same

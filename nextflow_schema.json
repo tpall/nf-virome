@@ -258,7 +258,7 @@
                     "default": 50,
                     "minimum": 1,
                     "description": "Cap on sequences selected per element, ranked by the weaker flank.",
-                    "help_text": "A conserved locus can be hit by thousands of strains and a rare one by five. n_candidates in reference_panel.tsv keeps '5 genomes' from being read as '5 exist' when it was '5 of 300 taken'."
+                    "help_text": "A conserved locus can be hit by thousands of strains and a rare one by five. The cap is filled by even spacing down the ranked list rather than from its top: flank identity does not predict carriage (measured, carriers and empty sites of one element both ran 99.95 to 100 per cent, which follows from the flank being host sequence), but the top of a list where almost everything sits at 100 per cent is a clonal slice rather than a sample of the species. n_candidates keeps '5 genomes' from being read as '5 exist' when it was '5 of 300 taken'."
                 },
                 "flank_poll_seconds": {
                     "type": "integer",
@@ -273,6 +273,33 @@
                     "minimum": 1,
                     "description": "Flank searches submitted to NCBI at once.",
                     "help_text": "An API key does not shorten one search: measured on the same query, 6 min 56 s with a key and 6 min 56 s without, because the key raises how many requests NCBI allows and not how long its BLAST queue takes. The BLAST URL API asks for one submission per 10 s and for volumes above about 50 searches to run outside US business hours, so a catalogue-wide run is an off-hours job rather than a concurrent one. The key is still forwarded, through the task environment and never as an argument, because the fetch step's E-utilities calls do benefit from it."
+                },
+                "reference_margin_bp": {
+                    "type": "integer",
+                    "default": 3000,
+                    "minimum": 0,
+                    "description": "bp fetched each side of the span the two flanks cover.",
+                    "help_text": "Only the site is fetched, never the genome. The panel can run to tens of thousands of bacterial chromosomes of three to five megabases, and the question concerns a few kb per sequence."
+                },
+                "reference_max_window": {
+                    "type": "integer",
+                    "default": 200000,
+                    "minimum": 1000,
+                    "description": "A span wider than this is not treated as a site."
+                },
+                "site_max_empty": {
+                    "type": "integer",
+                    "default": 200,
+                    "minimum": 0,
+                    "description": "Gap between the flanks, in bp, at or below which the site counts as empty.",
+                    "help_text": "The gap sequence of an empty site is the rejoined junction, and the only direct read of the att core: a carrier holds two copies of the core and neither can be told from the other."
+                },
+                "site_carrier_tolerance": {
+                    "type": "number",
+                    "default": 0.2,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Fraction of the element's length by which a carrier's gap may differ."
                 }
             }
         },

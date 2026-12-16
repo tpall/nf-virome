@@ -16,6 +16,8 @@ include { ATT_CORE            } from '../modules/local/att_core'
 include { EXTRACT_FLANKS      } from '../modules/local/extract_flanks'
 include { FLANK_SEARCH        } from '../modules/local/flank_search'
 include { SELECT_REFERENCES   } from '../modules/local/select_references'
+include { FETCH_REFERENCES    } from '../modules/local/fetch_references'
+include { REFERENCE_SITES     } from '../modules/local/reference_sites'
 
 /*
  * PROPHAGE: integrated prophages in assembled genomes, from bins to a catalogue of elements
@@ -65,6 +67,10 @@ workflow PROPHAGE {
     flank_min_pident   // val
     flank_min_qcov     // val
     max_references_per_element // val
+    reference_margin_bp // val
+    reference_max_window // val
+    site_max_empty     // val
+    site_carrier_tolerance // val
     min_ani            // val  (per cent identity for one element)
     min_af             // val  (per cent alignment fraction for one element)
     locus_min_ani      // val
@@ -195,11 +201,34 @@ workflow PROPHAGE {
             flank_min_qcov,
             max_references_per_element
         )
+        // Only now is anything downloaded, and only the site: the span the two flanks cover
+        // plus a margin, which the search already located, so a few kb instead of the few Mb a
+        // bacterial chromosome weighs.
+        FETCH_REFERENCES(
+            SELECT_REFERENCES.out.panel,
+            reference_margin_bp,
+            reference_max_window
+        )
+
+        REFERENCE_SITES(
+            SELECT_REFERENCES.out.panel,
+            FETCH_REFERENCES.out.windows,
+            FETCH_REFERENCES.out.table,
+            PROPHAGE_MEMBERS.out.members,
+            ATT_CORE.out.summary,
+            site_max_empty,
+            site_carrier_tolerance
+        )
+
         panel_ch = SELECT_REFERENCES.out.panel
         accessions_ch = SELECT_REFERENCES.out.accessions
+        sites_ch = REFERENCE_SITES.out.sites
+        site_summary_ch = REFERENCE_SITES.out.summary
     } else {
         panel_ch = Channel.empty()
         accessions_ch = Channel.empty()
+        sites_ch = Channel.empty()
+        site_summary_ch = Channel.empty()
     }
 
     emit:
@@ -215,5 +244,7 @@ workflow PROPHAGE {
     att_candidates = ATT_CORE.out.candidates
     reference_panel = panel_ch
     reference_accessions = accessions_ch
+    reference_sites = sites_ch
+    reference_site_summary = site_summary_ch
     ani        = ani
 }
