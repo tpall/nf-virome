@@ -10,6 +10,7 @@ include { HOST_IPHOP   } from './subworkflows/host_iphop'
 include { SUMMARIZE    } from './subworkflows/summarize'
 include { LIFESTYLE    } from './subworkflows/lifestyle'
 include { CHARACTERIZE } from './subworkflows/characterize'
+include { PROPHAGE     } from './subworkflows/prophage'
 include { validateParameters } from 'plugin/nf-schema'
 
 // Two entry points: --samplesheet runs the full discovery pipeline (Stages 1-6, plus
@@ -18,15 +19,19 @@ include { validateParameters } from 'plugin/nf-schema'
 workflow {
     validateParameters()   // --help is answered by nf-schema (validation.help in nextflow.config)
 
-    if (params.catalog && params.samplesheet) {
-        error "Give either --samplesheet (full pipeline) or --catalog (characterisation only), not both"
+    def given = [ samplesheet: params.samplesheet, catalog: params.catalog, bins: params.bins ]
+                    .findAll { k, v -> v }.keySet()
+    if (given.size() > 1) {
+        error "Give exactly one of --samplesheet (full pipeline), --catalog (characterisation only) or --bins (prophages in assembled genomes); got: ${given.join(', ')}"
     }
     if (params.catalog) {
         CHARACTERIZE_CATALOG(Channel.value(file(params.catalog, checkIfExists: true)))
+    } else if (params.bins) {
+        PROPHAGE_BINS()
     } else if (params.samplesheet) {
         VIROME()
     } else {
-        error "Missing input: --samplesheet (CSV with: sample, contigs, reads_1, reads_2, bins_dir, single_end) or --catalog (phage FASTA)"
+        error "Missing input: --samplesheet (CSV with: sample, contigs, reads_1, reads_2, bins_dir, single_end), --catalog (phage FASTA) or --bins (CSV with: sample, bins_dir)"
     }
 }
 
@@ -43,6 +48,58 @@ workflow CHARACTERIZE_CATALOG {
         params.rfam_db     ? file(params.rfam_db,     checkIfExists: true) : null,
         params.characterize_quality,
         params.rfam_chunk_size
+    )
+}
+
+workflow PROPHAGE_BINS {
+
+    // --bins is a CSV with sample and bins_dir. Bins are scoped to the <sample>_bin<N> files
+    // the row owns, for the two reasons spelled out at Stage 4 in VIROME below: bin names
+    // repeat verbatim across assembly runs, and a bins_dir usually also holds bins for
+    // samples outside this sheet.
+    bins_ch = Channel
+        .fromPath(params.bins, checkIfExists: true)
+        .splitCsv(header: true)
+        .map { row -> tuple(row.sample, row.bins_dir) }
+        .filter { id, d -> d != null && d.toString().trim() != '' }
+        .unique()
+        .map { id, d ->
+            def dir = file(d, checkIfExists: true)
+            def prefix = "${id}_bin"
+            def found = dir.list()
+                .findAll { fn ->
+                    def base = fn
+                    if (base.endsWith('.gz')) base = base.substring(0, base.length() - 3)
+                    def dot = base.lastIndexOf('.')
+                    if (dot < 0) return false
+                    if (!(base.substring(dot) in ['.fa', '.fasta', '.fna'])) return false
+                    base = base.substring(0, dot)
+                    if (!base.startsWith(prefix)) return false
+                    return base.substring(prefix.length()).isInteger()
+                }
+                .collect { dir.resolve(it) }
+            [ [ id: id ], found ]
+        }
+        .filter { meta, found -> found.size() > 0 }
+
+    // An empty channel here would run the whole subworkflow on nothing and still report
+    // success, which is how a bin-name bug once hid an entire stage.
+    bins_ch = bins_ch.ifEmpty {
+        error "No bin FASTA matched <sample>_bin<N> in any bins_dir of ${params.bins}. Check the sheet's bins_dir column and the bin naming."
+    }
+
+    PROPHAGE(
+        bins_ch,
+        file(params.genomad_db,  checkIfExists: true),
+        file(params.checkv_db,   checkIfExists: true),
+        file(params.pharokka_db, checkIfExists: true),
+        params.recombinase_hmm,
+        params.bin_taxonomy,
+        params.element_min_ani,
+        params.element_min_af,
+        params.locus_min_ani,
+        params.locus_min_af,
+        params.element_prefix
     )
 }
 

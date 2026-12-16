@@ -13,9 +13,58 @@ Generic Nextflow workflow for viral identification, clustering, quantification, 
 | **4b. HOST_IPHOP** | iPHoP (CRISPR + blast + k-mer/codon RF) | calibrated host genus/genome calls |
 | **5. LIFESTYLE** | PhaTYP (PhaBOX2) | per-vOTU temperate/virulent call |
 | **6. SUMMARIZE** | join external DRAM-v AMG tables | vOTU / sample AMG summaries |
+| **PROPHAGE** | geNomad on bins → CheckV trim → 99 % clustering → locus grouping → Pharokka + recombinase HMMs | `element_catalog.fa`, `element_members.tsv`, `locus_summary.tsv`, `element_machinery.tsv` |
 | **CHARACTERIZE** | geNomad + CheckV on the catalogue → Pharokka (pyrodigal-gv, PHROGs, tRNAscan-SE, ARAGORN, MinCED) → TransTermHP, Infernal/Rfam | per-genome structure table `catalog_traits.tsv` |
 
 Stage 4 runs only if the samplesheet's `bins_dir` column is populated for at least one sample (skip with `--skip_host_couple`). Stage 4b runs only if `--iphop_db` is set. Stage 5 runs only if `--phabox_db` is set. Stage 6 runs only once the external DRAM-v tables exist (see below); it skips gracefully otherwise. Stages 4 and 4b are complementary: HOST_COUPLE gives high-confidence exact-spacer links against the study MAGs, HOST_IPHOP gives broad, calibrated coverage for the majority of vOTUs that carry no matching spacer.
+
+## Prophages in assembled genomes
+
+```bash
+nextflow run tpall/nf-virome -profile singularity \
+    --bins bins.csv \
+    --genomad_db DB --checkv_db DB --pharokka_db DB \
+    --bin_taxonomy gtdb_species.tsv \
+    --recombinase_hmm recombinase.hmm \
+    --outdir results
+```
+
+`bins.csv` has two columns, `sample` and `bins_dir`; the run takes the `<sample>_bin<N>` files
+each row owns, so a `bins_dir` shared by several cohorts does not widen it.
+
+This is not Stage 1 with a different input. A prophage is defined by a host and a position,
+and three consequences follow.
+
+**Boundaries decide the catalogue, so trimming comes before clustering.** geNomad over-reads
+an element's end by up to 6,708 bp; applying CheckV's host/viral regions cuts the mean
+absolute edge error from 7,593 bp to 2,272 bp, scored against a measured att core. Two genomes
+calling one element with different edges do not reach the alignment fraction a species needs,
+so an untrimmed catalogue splits elements for an annotation reason. In the free-virome path
+CheckV only filters; here its contamination table is applied to the sequence.
+
+**One locus can still split, and `LOCUS_MERGE` groups it.** Carriers hold different module
+combinations at the same position, so identity stays inside a species while alignment fraction
+does not. Measured on one such locus: 96–99 % identity at 37 % alignment on the shorter
+sequence, which the 85 % species threshold separates into three elements. The cost is
+quantitative — reads from a carrier split across the three references, none reaches a
+detection threshold, and prevalence reads as 0 or 1 genomes where the locus is in 14. Two
+elements join one locus when copies overlap in one genome, or when a pair reaches
+`--locus_min_ani` over at least `--locus_min_af` of the shorter sequence within one host
+species. Grouping is single-linkage, which is right for a position and wrong for a species,
+so `locus_groups.tsv` is an extra grouping to report prevalence over and never replaces the
+catalogue. Report a locus's prevalence as `n_samples_union`, not per element.
+
+**Most elements are not phages, and `tier` says which.** `lysogenic` is an integrase together
+with a terminase or a capsid; `likely_lysogenic` is one of those halves; `cryptic` is none of
+the five functions — a part of its host's chromosome that cannot excise. Roughly a third of a
+gut catalogue falls in the last class, and keeping it in one column with the rest mixes host
+genome recovery into a phage measurement. `--recombinase_hmm` widens the two recombinase calls
+by a Pfam scan, because PHROGs leaves some unnamed; the union is the right direction for a
+presence claim and the conservative one for an absence claim.
+
+Clustering identity defaults to 99 %, not the 95 % species boundary: an element is used as a
+marker of one integration event in one host lineage, and at 95 % distinct integrations in
+related strains merge.
 
 ## Characterise an existing phage catalogue
 
@@ -57,10 +106,11 @@ nextflow run tpall/nf-virome -r v0.2.0 \
 
 ```bash
 nextflow run tpall/nf-virome -profile test,docker -stub   # wiring check, no databases (CI runs this)
+nextflow run tpall/nf-virome -profile test_prophage,docker -stub   # same, --bins entry point
 nextflow run tpall/nf-virome -profile test,singularity \
   --genomad_db DB --checkv_db DB --pharokka_db DB --rfam_db DIR \
   -c conf/test_real.config                           # real run on phiX174, T7, lambda (~32 GB for geNomad)
-python -m unittest discover -s tests                 # trait-script unit tests
+python -m unittest discover -s tests                 # trait and prophage script unit tests
 ```
 
 ## Quick start
@@ -213,6 +263,14 @@ Combine: `-profile singularity,slurm`.
 | `--iphop_db` | null | iPHoP DB dir; enables Stage 4b HOST_IPHOP |
 | `--phabox_db` | null | PhaBOX2 DB dir; enables Stage 5 LIFESTYLE |
 | `--dramv2_outdir` | null | external DRAM-v run dir; enables Stage 6 SUMMARIZE |
+| `--bins` | null | CSV (`sample`, `bins_dir`); runs PROPHAGE |
+| `--element_min_ani` | 99.0 | one integration event, not one species |
+| `--element_min_af` | 85.0 | shorter sequence |
+| `--locus_min_ani` | 95.0 | identity for one chromosomal locus |
+| `--locus_min_af` | 20.0 | alignment fraction for one locus; also skani's `--min-af` here |
+| `--element_prefix` | `e99` | element id prefix |
+| `--bin_taxonomy` | null | TSV bin → host species; without it host columns are empty |
+| `--recombinase_hmm` | null | HMM library widening the integrase/excisionase calls |
 | `--characterize` | false | with `--samplesheet`, run CHARACTERIZE on the vOTU catalogue |
 | `--characterize_quality` | `High-quality,Complete` | CheckV classes annotated by CHARACTERIZE, or `all` |
 | `--pharokka_db` | null | Pharokka DB dir; enables Pharokka + TransTermHP |

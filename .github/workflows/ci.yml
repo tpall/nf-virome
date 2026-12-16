@@ -21,6 +21,23 @@ jobs:
       - run: nextflow run . -profile test,docker -stub -ansi-log false
       - run: test -s results_test/catalog_traits.tsv
 
+  stub_prophage:
+    # Wiring check of the --bins entry point. Two stub bins share a contig name on purpose,
+    # which is the collision the bin prefix exists to prevent.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: nf-core/setup-nextflow@v2
+        with:
+          version: '26.04.0'
+      - run: nextflow run . -profile test_prophage,docker -stub -ansi-log false
+      - run: test -s results_test_prophage/prophage/element_machinery.tsv
+      - run: test -s results_test_prophage/prophage/locus_summary.tsv
+
   scripts:
     # The trait and selection scripts on small fixtures cut from real outputs.
     runs-on: ubuntu-latest
