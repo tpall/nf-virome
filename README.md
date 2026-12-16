@@ -73,6 +73,32 @@ unlike the empty site, it survives lytic induction. Every library is mapped agai
 element's own reference, so shortlist with `--excision_elements` unless the catalogue is small.
 A count with no depth inside the element is reported as an artefact and excluded, and `excises`
 needs more than one library.
+## Screen another cohort for carriage
+
+```bash
+nextflow run tpall/nf-virome -profile singularity \
+    --screen_runs runs.csv \
+    --screen_panel panel.fna \
+    --outdir results
+```
+
+`runs.csv` has `run`, `fastq_1`, `fastq_2` and `base_count`. The reads may be local paths or
+URLs; either is staged into the task that measures them and discarded with it, so a 600-run
+cohort costs disk for the runs in flight rather than for the cohort. `base_count` sets the
+subsampling stride and may be 0.
+
+Carriage, not induction: breadth survives depths that counting across a junction cannot. Breadth
+is measured twice, at full depth and from `--screen_target_pairs` pairs spread across the whole
+file, and only the subsampled table may be set beside another cohort, because breadth rises with
+depth. `--screen_min_breadth` (50 % by default) is applied when the per-run tables are collected,
+so it stays revisable after the reads are gone; the subsample is published for the same reason.
+Pass `--screen_replicon` with `--screen_ori` and `--screen_ter` as `start-end` to add the
+origin-to-terminus depth gradient of a closed chromosome.
+
+Outputs are in `screen/`: `screen.breadth.tsv`, `screen.breadth_sub.tsv`,
+`screen.carriage_summary.tsv`, the per-run tables, and `subsamples/`. The tables are keyed on the
+run alone — a cohort's clinical columns stay in its own sheet and are joined on read.
+
 ## Characterise an existing phage catalogue
 
 CHARACTERIZE also runs on its own, on any phage FASTA, with no samplesheet or reads:
