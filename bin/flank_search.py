@@ -12,8 +12,13 @@ no diagnosis available from this side; the URL API is the documented interface, 
 HTTPS, and leaves submission, polling and retry under local control where they can be made
 polite and resumable.
 
-Politeness, per NCBI's usage guidelines for this API: one submission at a time, polling no more
-often than every --poll seconds, and a tool name on every request. No email address is sent.
+Politeness, per NCBI's usage guidelines for this API: polling no more often than every --poll
+seconds and a tool name on every request. No email address is sent.
+
+An API key raises the rate NCBI allows, and is read from NCBI_API_KEY or NCBI_APIKEY in the
+environment -- never from an argument, so it cannot reach a command line, a process listing or a
+saved task script. It is sent to NCBI and to nowhere else, and never printed, not even in an
+error message.
 
 Output is BLAST tabular with the same columns the rest of the pipeline reads, so a result from
 here and a result from a local blastn are interchangeable.
@@ -22,25 +27,41 @@ import argparse
 import re
 import sys
 import time
+import os
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
 URL = "https://blast.ncbi.nlm.nih.gov/Blast.cgi"
 TOOL = "nf-virome"
+
+
+def api_key():
+    for name in ("NCBI_API_KEY", "NCBI_APIKEY"):
+        v = (os.environ.get(name) or "").strip()
+        if v:
+            return v
+    return None
+
+
+def with_key(params):
+    k = api_key()
+    if k:
+        params = dict(params, api_key=k)
+    return params
 FIELDS = ["qseqid", "sseqid", "pident", "length", "qlen", "slen",
           "qstart", "qend", "sstart", "send", "evalue", "bitscore", "stitle"]
 
 
 def post(params, timeout):
-    data = urllib.parse.urlencode(params).encode()
+    data = urllib.parse.urlencode(with_key(params)).encode()
     req = urllib.request.Request(URL, data=data, headers={"User-Agent": TOOL})
     with urllib.request.urlopen(req, timeout=timeout) as fh:
         return fh.read().decode("utf-8", "replace")
 
 
 def get(params, timeout):
-    req = urllib.request.Request(URL + "?" + urllib.parse.urlencode(params),
+    req = urllib.request.Request(URL + "?" + urllib.parse.urlencode(with_key(params)),
                                  headers={"User-Agent": TOOL})
     with urllib.request.urlopen(req, timeout=timeout) as fh:
         return fh.read().decode("utf-8", "replace")
@@ -57,7 +78,11 @@ def submit(query, database, entrez_query, hitlist, timeout):
     body = post(params, timeout)
     m = re.search(r"^\s*RID = (\S+)", body, re.M)
     if not m:
-        raise RuntimeError("no RID returned; NCBI said: %s" % body[:400].replace("\n", " "))
+        said = body[:400].replace("\n", " ")
+        k = api_key()
+        if k:
+            said = said.replace(k, "<api key>")
+        raise RuntimeError("no RID returned; NCBI said: %s" % said)
     return m.group(1)
 
 
@@ -121,6 +146,7 @@ def main():
     ap.add_argument("--attempts", type=int, default=3)
     a = ap.parse_args()
 
+    print("api key: %s" % ("yes" if api_key() else "no"), file=sys.stderr)
     query = open(a.query).read()
     if not query.strip():
         open(a.out, "w").close()

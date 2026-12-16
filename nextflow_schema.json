@@ -266,6 +266,13 @@
                     "minimum": 10,
                     "description": "Seconds between polls of a submitted search.",
                     "help_text": "NCBI's usage guidelines for this API ask automated clients not to poll more often."
+                },
+                "flank_forks": {
+                    "type": "integer",
+                    "default": 1,
+                    "minimum": 1,
+                    "description": "Flank searches submitted to NCBI at once.",
+                    "help_text": "NCBI asks an automated client without an API key to submit one at a time. With NCBI_API_KEY or NCBI_APIKEY set in the launching shell a few are allowed, which is the difference between an overnight run over a whole catalogue and an afternoon one. The key is forwarded through the task environment and never as an argument."
                 }
             }
         },

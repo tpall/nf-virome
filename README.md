@@ -90,8 +90,12 @@ strains most like our own, which are the likeliest carriers, and the panel exist
 non-carriers. `n_candidates` carries the denominator, so "5 genomes" cannot be read as "5 exist"
 when it was "5 of 300 taken".
 
-The search is serial and takes minutes per species, so a run over a whole catalogue is an
-overnight job. `reference_accessions.txt` is the input to the fetch step, which runs after it.
+Set `NCBI_API_KEY` (or `NCBI_APIKEY`) in the launching shell and raise `--flank_forks`: NCBI
+asks an automated client without a key to submit one search at a time, and a search takes
+minutes, so a whole catalogue is otherwise an overnight job. The key is forwarded into each task
+through the environment and never as an argument, so it stays out of `.command.sh` and process
+listings; it is sent to NCBI and nowhere else. `reference_accessions.txt` is the input to the
+fetch step, which runs after this one.
 
 Clustering identity defaults to 99 %, not the 95 % species boundary: an element is used as a
 marker of one integration event in one host lineage, and at 95 % distinct integrations in
@@ -314,6 +318,7 @@ Combine: `-profile singularity,slurm`.
 | `--flank_min_qcov` | 70.0 | minimum per cent of the flank that must align |
 | `--max_references_per_element` | 50 | cap, filled across the identity range |
 | `--flank_poll_seconds` | 30 | seconds between polls of a submitted search |
+| `--flank_forks` | 1 | searches at once; raise only with an NCBI API key |
 | `--characterize` | false | with `--samplesheet`, run CHARACTERIZE on the vOTU catalogue |
 | `--characterize_quality` | `High-quality,Complete` | CheckV classes annotated by CHARACTERIZE, or `all` |
 | `--pharokka_db` | null | Pharokka DB dir; enables Pharokka + TransTermHP |

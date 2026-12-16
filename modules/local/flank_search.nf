@@ -4,11 +4,13 @@ process FLANK_SEARCH {
 
     container 'python:3.12'
 
-    // One species at a time, and one search in flight. The search runs at NCBI so that nothing
-    // is downloaded to find out which strains share a site: the alternative is pulling 10,336
-    // complete Escherichia coli genomes to find the dozens that do. NCBI's usage guidelines for
-    // this API ask for one submission at a time from an automated client, so this stays serial.
-    maxForks 1
+    // One species per task. The search runs at NCBI so that nothing is downloaded to find out
+    // which strains share a site: the alternative is pulling 10,336 complete Escherichia coli
+    // genomes to find the dozens that do. NCBI's usage guidelines ask an automated client
+    // without an API key to submit one search at a time, so flank_forks defaults to 1 and is
+    // raised only when a key is set. The key reaches the task through the environment
+    // (nextflow.config), never as an argument.
+    maxForks params.flank_forks
     // A search that cannot be made to finish must not take the run down with it: the species
     // that did finish are still a panel, and the ones that did not are visible as missing.
     errorStrategy { task.attempt <= 2 ? 'retry' : 'ignore' }
