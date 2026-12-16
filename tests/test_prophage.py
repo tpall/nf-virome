@@ -627,5 +627,136 @@ class ReferenceSites(unittest.TestCase):
         self.assertEqual(summary[0]["core_confirmed"], "no")
 
 
+class Constructs(unittest.TestCase):
+    """The four contigs, and the core counted once in the circle and twice in the element."""
+
+    CORE = "AATTTCAGATGGGGAGTGG"
+
+    def setUp(self):
+        import random
+        random.seed(21)
+        rnd = lambda n: "".join(random.choice("ACGT") for _ in range(n))
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        # host | attL core | element body | attR core | host, with room for a host region
+        self.body = rnd(8000)
+        self.left_host, self.right_host = rnd(3000), rnd(3000)
+        self.far_host = rnd(20000)
+        contig = (self.left_host + self.CORE + self.body + self.CORE + self.right_host
+                  + self.far_host)
+        self.contig = contig
+        self.start = len(self.left_host) + 1                       # 1-based, first core base
+        self.end = len(self.left_host) + len(self.CORE) + len(self.body) + len(self.CORE)
+        # wrapped at 60, as a real FASTA is, so the index arithmetic is actually exercised
+        self.genomes = write(self.tmp / "g.fna", ">b1~c1\n%s\n" % "\n".join(
+            contig[i:i + 60] for i in range(0, len(contig), 60)))
+        # the caller's edges are wrong by design: inside the element on the left, past it on the
+        # right, which is what the att core snap has to correct
+        self.members = write(self.tmp / "m.tsv",
+            "element\tseq_name\tbin\tsample\tcontig\tstart\tend\tlength_bp\t"
+            "host_species\tis_representative\n"
+            "e99_0001\tb1~c1|provirus_%d_%d\tb1\tA\tc1\t%d\t%d\t%d\t"
+            "Enterococcus faecalis\tyes\n"
+            % (self.start + 74, self.end - 362, self.start + 74, self.end - 362,
+               self.end - 362 - self.start - 74 + 1))
+        self.att = write(self.tmp / "a.tsv",
+            "element\tcopies\tcopies_searched\tcore_len\tcore\tcopies_agreeing\t"
+            "median_boundary_error_bp\tabove_chance_floor\n"
+            "e99_0001\t1\t1\t19\t%s\t1\t74\tyes\n" % self.CORE)
+
+    def build(self, *extra):
+        out, meta = self.tmp / "refs", self.tmp / "cm.tsv"
+        run("build_constructs.py", "--genomes", self.genomes, "--members", self.members,
+            "--outdir", out, "--meta", meta, *extra)
+        seqs = {}
+        for f in sorted(out.glob("*.fna")):
+            name = None
+            for line in open(f):
+                if line.startswith(">"):
+                    name = line[1:].strip()
+                    seqs[name] = ""
+                else:
+                    seqs[name] += line.strip()
+        return seqs, tsv(meta)
+
+    def test_core_snap_and_circle_carries_one_copy(self):
+        seqs, meta = self.build("--att-cores", self.att)
+        m = meta[0]
+        self.assertEqual(m["att_core"], self.CORE)
+        self.assertEqual(int(m["core_len"]), 19)
+        # the snap moved both edges back onto the cores
+        self.assertEqual(int(m["start"]), self.start)
+        self.assertEqual(int(m["end"]), self.end)
+        self.assertEqual(int(m["called_start"]), self.start + 74)
+        self.assertEqual(int(m["called_end"]), self.end - 362)
+        # the integrated element holds the core twice
+        integrated = seqs["e99_0001|integrated"]
+        self.assertEqual(integrated.count(self.CORE), 2)
+        # the circle holds it once: joining the element's end to its own start without dropping a
+        # copy would put it in twice, a sequence that exists nowhere
+        circ = seqs["e99_0001|circular"]
+        self.assertEqual(circ.count(self.CORE), 1)
+        # and the empty site keeps the single copy the chromosome retains
+        self.assertEqual(seqs["e99_0001|empty"].count(self.CORE), 1)
+        self.assertEqual(len(seqs["e99_0001|host"]), 5000)
+
+    def test_without_a_core_the_called_edges_are_kept(self):
+        seqs, meta = self.build()
+        self.assertEqual(meta[0]["att_core"], "")
+        self.assertEqual(int(meta[0]["start"]), self.start + 74)
+        # no core to drop, so the circle is the element joined end to start
+        self.assertIn("e99_0001|circular", seqs)
+        self.assertEqual(meta[0]["has_empty"], "yes")
+
+    def test_one_reference_per_element_by_default(self):
+        out = self.tmp / "split"
+        run("build_constructs.py", "--genomes", self.genomes, "--members", self.members,
+            "--outdir", out, "--meta", self.tmp / "s.tsv")
+        self.assertEqual([f.name for f in sorted(out.glob("*.fna"))], ["e99_0001.fna"])
+        out2 = self.tmp / "comb"
+        run("build_constructs.py", "--genomes", self.genomes, "--members", self.members,
+            "--outdir", out2, "--meta", self.tmp / "c.tsv", "--combined")
+        self.assertEqual([f.name for f in sorted(out2.glob("*.fna"))], ["constructs.fna"])
+
+
+class ExcisionSummary(unittest.TestCase):
+    """One library is not an answer, and a count without element depth is not a count."""
+
+    HEAD = ("library\telement\thost_species\tsource_sample\telement_kb\tflank_l_r\t"
+            "core_len\tj_left\tj_right\te_site\tcirc\tH_span\tP_depth\tH_depth\t"
+            "f_int\tf_empty\tf_circ\tr_tot\tratio\tnote\n")
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+
+    def row(self, lib, circ, p_depth, note=""):
+        return ("%s\te99_0001\tEnterococcus faecalis\tA\t8.0\t2000/2000\t19\t"
+                "40\t42\t0\t%s\t50\t%s\t48\t0.820\t0.000\t0.100\t0.900\t0.100\t%s\n"
+                % (lib, circ, p_depth, note))
+
+    def summarise(self, rows):
+        c = write(self.tmp / "c.tsv", self.HEAD + "".join(rows))
+        out = self.tmp / "s.tsv"
+        run("excision_summary.py", "--counts", c, "--out", out)
+        return tsv(out)[0]
+
+    def test_two_libraries_with_circles_is_yes_one_is_not(self):
+        two = self.summarise([self.row("L1", 12, 40), self.row("L2", 3, 38)])
+        self.assertEqual(two["excises"], "yes")
+        self.assertEqual(two["n_with_circles"], "2")
+        one = self.summarise([self.row("L1", 12, 40), self.row("L2", 0, 38)])
+        self.assertEqual(one["excises"], "one library only")
+
+    def test_counts_without_element_depth_are_excluded(self):
+        rows = [self.row("L1", 34, 0, "NO DEPTH INSIDE THE ELEMENT (P_depth=0): these junction "
+                                      "and circle counts are artefacts, not this element"),
+                self.row("L2", 0, 38)]
+        s = self.summarise(rows)
+        self.assertEqual(s["artefact_libraries"], "1")
+        self.assertEqual(s["n_measurable"], "1")
+        self.assertEqual(s["n_with_circles"], "0")
+        self.assertEqual(s["max_circles"], "0")
+        self.assertEqual(s["excises"], "no")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -13,7 +13,7 @@ Generic Nextflow workflow for viral identification, clustering, quantification, 
 | **4b. HOST_IPHOP** | iPHoP (CRISPR + blast + k-mer/codon RF) | calibrated host genus/genome calls |
 | **5. LIFESTYLE** | PhaTYP (PhaBOX2) | per-vOTU temperate/virulent call |
 | **6. SUMMARIZE** | join external DRAM-v AMG tables | vOTU / sample AMG summaries |
-| **PROPHAGE** | geNomad on bins → CheckV trim → 99 % clustering → locus grouping → Pharokka + recombinase HMMs → att core → flank search | `element_catalog.fa`, `element_members.tsv`, `locus_summary.tsv`, `element_machinery.tsv`, `att_core_summary.tsv`, `reference_panel.tsv` |
+| **PROPHAGE** | geNomad on bins → CheckV trim → 99 % clustering → locus grouping → Pharokka + recombinase HMMs → att core → flank search → excision | `element_catalog.fa`, `element_members.tsv`, `locus_summary.tsv`, `element_machinery.tsv`, `att_core_summary.tsv`, `reference_panel.tsv`, `excision_summary.tsv` |
 | **CHARACTERIZE** | geNomad + CheckV on the catalogue → Pharokka (pyrodigal-gv, PHROGs, tRNAscan-SE, ARAGORN, MinCED) → TransTermHP, Infernal/Rfam | per-genome structure table `catalog_traits.tsv` |
 
 Stage 4 runs only if the samplesheet's `bins_dir` column is populated for at least one sample (skip with `--skip_host_couple`). Stage 4b runs only if `--iphop_db` is set. Stage 5 runs only if `--phabox_db` is set. Stage 6 runs only once the external DRAM-v tables exist (see below); it skips gracefully otherwise. Stages 4 and 4b are complementary: HOST_COUPLE gives high-confidence exact-spacer links against the study MAGs, HOST_IPHOP gives broad, calibrated coverage for the majority of vOTUs that carry no matching spacer.
@@ -102,6 +102,26 @@ US business hours. For 112 species that is an off-hours job, not a concurrent on
 fetch step uses. The key is forwarded into each task through the environment and never as an
 argument, so it stays out of `.command.sh` and process listings; it goes to NCBI and nowhere
 else. `reference_accessions.txt` is the input to the fetch step, which runs after this one.
+
+**`--excision_reads` measures whether an element leaves its site.** The genomes say where an
+element sits; only reads say whether it has left, and an integrated copy and a free circular copy
+give the same depth over the same bases. So each element becomes four contigs — `integrated`,
+`empty`, `circular`, `host` — and the counts are of reads spanning a named join, at MAPQ 20 with
+aligned sequence on both sides.
+
+The circle is the direct evidence: its join exists in no chromosome, and unlike the empty site it
+survives lytic induction, where the cell dies and the empty chromosome is never sequenced. It
+carries the att core **once** while the integrated element carries it **twice** — excision
+recombines the two copies, the chromosome keeps one and the circle the other — so a circle built
+without dropping a copy is a sequence that exists nowhere, and a read spanning the real join
+aligns with a core-length deletion instead of counting.
+
+One reference per element by default: against a combined reference the members of a mosaic family
+take each other's reads, and one library's 34 circular reads fell to 3 under a split reference.
+Every library is mapped against every reference, so shortlist with `--excision_elements` unless
+the catalogue is small. A count with no depth inside the element is reported as an artefact and
+excluded from the summary, and `excises` needs more than one library, because a single one cannot
+be told from cross-mapping.
 
 Clustering identity defaults to 99 %, not the 95 % species boundary: an element is used as a
 marker of one integration event in one host lineage, and at 95 % distinct integrations in
@@ -325,6 +345,10 @@ Combine: `-profile singularity,slurm`.
 | `--max_references_per_element` | 50 | cap, filled across the identity range |
 | `--flank_poll_seconds` | 30 | seconds between polls of a submitted search |
 | `--flank_forks` | 1 | searches at once; a key does not make one search faster |
+| `--excision_reads` | — | samplesheet of reads; enables the excision stage |
+| `--excision_elements` | all | shortlist, since every library maps against every reference |
+| `--excision_snap_window` | 800 | how far from a called edge to look for an att core copy |
+| `--excision_combined` | false | one reference for every element, at the cost of cross-mapping |
 | `--characterize` | false | with `--samplesheet`, run CHARACTERIZE on the vOTU catalogue |
 | `--characterize_quality` | `High-quality,Complete` | CheckV classes annotated by CHARACTERIZE, or `all` |
 | `--pharokka_db` | null | Pharokka DB dir; enables Pharokka + TransTermHP |

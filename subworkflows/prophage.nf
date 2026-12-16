@@ -18,6 +18,7 @@ include { FLANK_SEARCH        } from '../modules/local/flank_search'
 include { SELECT_REFERENCES   } from '../modules/local/select_references'
 include { FETCH_REFERENCES    } from '../modules/local/fetch_references'
 include { REFERENCE_SITES     } from '../modules/local/reference_sites'
+include { EXCISION            } from './excision'
 
 /*
  * PROPHAGE: integrated prophages in assembled genomes, from bins to a catalogue of elements
@@ -71,6 +72,10 @@ workflow PROPHAGE {
     reference_max_window // val
     site_max_empty     // val
     site_carrier_tolerance // val
+    excision_reads     // channel: [ meta, [ fastq_1, fastq_2 ] ]; empty disables the stage
+    excision_elements  // val
+    excision_snap_window // val
+    excision_combined  // val
     min_ani            // val  (per cent identity for one element)
     min_af             // val  (per cent alignment fraction for one element)
     locus_min_ani      // val
@@ -231,6 +236,19 @@ workflow PROPHAGE {
         site_summary_ch = Channel.empty()
     }
 
+    // Excision, when reads are given. An att core is what makes the empty and circular
+    // constructs possible, so the default shortlist is the elements that have one: a circle
+    // built without a core carries the core twice, a sequence that exists nowhere.
+    EXCISION(
+        CONCAT_BINS.out.fasta.map { meta, fa -> fa }.collect(),
+        PROPHAGE_MEMBERS.out.members,
+        ATT_CORE.out.summary,
+        excision_reads,
+        excision_elements,
+        excision_snap_window,
+        excision_combined
+    )
+
     emit:
     catalog    = EXTRACT_REPS.out.catalog
     trimmed    = CHECKV_TRIM.out.fasta
@@ -246,5 +264,9 @@ workflow PROPHAGE {
     reference_accessions = accessions_ch
     reference_sites = sites_ch
     reference_site_summary = site_summary_ch
+    constructs = EXCISION.out.references
+    construct_meta = EXCISION.out.meta
+    excision_counts = EXCISION.out.counts
+    excision_summary = EXCISION.out.summary
     ani        = ani
 }

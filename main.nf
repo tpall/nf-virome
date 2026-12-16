@@ -88,6 +88,19 @@ workflow PROPHAGE_BINS {
         error "No bin FASTA matched <sample>_bin<N> in any bins_dir of ${params.bins}. Check the sheet's bins_dir column and the bin naming."
     }
 
+    // Excision needs reads, which the --bins entry point does not otherwise take: the
+    // genomes say where an element sits, only the reads say whether it has left.
+    excision_reads = params.excision_reads
+        ? Channel.fromPath(params.excision_reads, checkIfExists: true)
+            .splitCsv(header: true)
+            .map { row ->
+                def r2 = row.fastq_2 ? file(row.fastq_2, checkIfExists: true) : null
+                [ [ id: row.sample, single_end: !r2 ],
+                  r2 ? [ file(row.fastq_1, checkIfExists: true), r2 ]
+                     : [ file(row.fastq_1, checkIfExists: true) ] ]
+            }
+        : Channel.empty()
+
     PROPHAGE(
         bins_ch,
         file(params.genomad_db,  checkIfExists: true),
@@ -111,6 +124,10 @@ workflow PROPHAGE_BINS {
         params.reference_max_window,
         params.site_max_empty,
         params.site_carrier_tolerance,
+        excision_reads,
+        params.excision_elements,
+        params.excision_snap_window,
+        params.excision_combined,
         params.element_min_ani,
         params.element_min_af,
         params.locus_min_ani,

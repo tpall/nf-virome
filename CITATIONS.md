@@ -22,3 +22,7 @@ Please cite the tools nf-virome runs, in addition to the pipeline itself.
 - **Infernal**: Nawrocki EP, Eddy SR. Infernal 1.1: 100-fold faster RNA homology searches. *Bioinformatics* 29, 2933-2935 (2013). doi:10.1093/bioinformatics/btt509
 - **Rfam**: Ontiveros-Palacios N, et al. Rfam 15: RNA families database in 2025. *Nucleic Acids Res* 53, D258-D267 (2025). doi:10.1093/nar/gkae1023
 - **TransTermHP**: Kingsford CL, et al. Rapid, accurate, computational discovery of Rho-independent transcription terminators illuminates their relationship to DNA uptake. *Genome Biol* 8, R22 (2007). doi:10.1186/gb-2007-8-2-r22
+
+- [BWA](https://doi.org/10.1093/bioinformatics/btp324)
+
+  > Li H, Durbin R. Fast and accurate short read alignment with Burrows-Wheeler transform. Bioinformatics. 2009;25(14):1754-1760. doi: 10.1093/bioinformatics/btp324

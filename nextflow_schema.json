@@ -381,6 +381,37 @@
                     "minimum": 1
                 }
             }
+        },
+        "excision": {
+            "title": "Excision",
+            "type": "object",
+            "description": "Measure whether an element leaves its site, from reads.",
+            "properties": {
+                "excision_reads": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "Samplesheet of reads: sample, fastq_1, fastq_2. Enables the stage.",
+                    "help_text": "The genomes say where an element sits; only reads say whether it has left. Each element becomes four contigs -- integrated, empty, circular, host -- and the counts are of reads spanning a named join, because an integrated copy and a free circular copy give the same depth over the same bases."
+                },
+                "excision_elements": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Comma-separated shortlist of elements; empty means every element a construct could be built for.",
+                    "help_text": "Every library is mapped against every reference, so this is libraries times elements mappings. Shortlist unless the catalogue is small."
+                },
+                "excision_snap_window": {
+                    "type": "integer",
+                    "default": 800,
+                    "minimum": 0,
+                    "description": "How far from a called edge to look for an att core copy."
+                },
+                "excision_combined": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "One reference holding every element instead of one per element.",
+                    "help_text": "Against a combined reference the members of a mosaic family take each other's reads: one library's 34 circular reads fell to 3 under a split reference, and 383 right junctions against no left ones at 2.5-fold carriage read as relative cross-mapping rather than carriage. Combine only when the reads must be streamed past once."
+                }
+            }
         }
     },
     "allOf": [
@@ -407,6 +438,9 @@
         },
         {
             "$ref": "#/$defs/resources"
+        },
+        {
+            "$ref": "#/$defs/excision"
         }
     ]
 }
