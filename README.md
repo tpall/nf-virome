@@ -107,10 +107,11 @@ else. `reference_accessions.txt` is the input to the fetch step, which runs afte
 
 The caller's edges sit **inside** the att cores: on `c99_0002` the left core begins 74 bp before
 the called start and the right core ends 381 bp past the called end. Joining the two called
-flanks therefore puts 455 bp of element sequence — both cores among it — exactly across the join
-a read has to span, where an excised chromosome has host, one core, host. That construct cannot
-match anything, and the empty site read zero in every library until the boundaries were taken
-from the core instead.
+flanks therefore puts 455 bp of element sequence across the join a read has to span, and leaves
+no core at the join at all — the two cores are stranded 74 bp to its left and 381 bp to its
+right, while an excised chromosome carries host, one core, host. That construct cannot match
+anything, and the empty site read zero in every library until the boundaries were taken from the
+core instead.
 
 **`--excision_reads` measures whether an element leaves its site.** The genomes say where an
 element sits; only reads say whether it has left, and an integrated copy and a free circular copy

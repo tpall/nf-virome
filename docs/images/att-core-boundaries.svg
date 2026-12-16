@@ -1,68 +1,78 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 480" role="img"
-     aria-label="The caller's edges sit inside the att cores, so a flank-to-flank empty-site construct carries 455 bp of element sequence across its junction and never matches a real excised chromosome, while a core-anchored construct reproduces it exactly."
-     style="max-width:100%;height:auto;color:#8a8f98" font-family="system-ui, sans-serif" fill="currentColor">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 530" role="img"
+     aria-label="The caller's edges sit inside the att cores. Joining the two called flanks puts 455 bp of element sequence across the join a read must span, leaves no core at the join at all, and strands the two cores 74 bp to its left and 381 bp to its right, where an excised chromosome carries host, one core, host."
+     style="max-width:100%;height:auto;color:#8a8f98" font-family="system-ui, sans-serif"
+     fill="currentColor">
   <defs>
-    <marker id="tick" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="5" markerHeight="5" orient="auto">
-      <polygon points="3,0 6,6 0,6" fill="currentColor"/>
+    <marker id="tick" viewBox="0 0 6 6" refX="3" refY="6" markerWidth="5" markerHeight="5"
+            orient="auto">
+      <polygon points="3,6 0,0 6,0" fill="#d93025"/>
     </marker>
   </defs>
 
-  <!-- ROW 1: the chromosome as it is -->
-  <text x="20" y="28" font-size="13" font-weight="600">1 · The chromosome that carries the element</text>
-  <rect x="60"  y="44" width="200" height="30" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  <rect x="260" y="44" width="34"  height="30" fill="currentColor" fill-opacity="0.75" stroke="currentColor" stroke-width="1.5"/>
-  <rect x="294" y="44" width="266" height="30" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.5"/>
-  <rect x="560" y="44" width="34"  height="30" fill="currentColor" fill-opacity="0.75" stroke="currentColor" stroke-width="1.5"/>
-  <rect x="594" y="44" width="226" height="30" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  <!-- break in the element body: it is 37,662 bp, the offsets are tens -->
-  <path d="M 418 44 l 10 15 l -10 15" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  <path d="M 432 44 l 10 15 l -10 15" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  <text x="160" y="63" font-size="11" text-anchor="middle">host</text>
-  <text x="340" y="63" font-size="11">element body</text>
-  <text x="707" y="63" font-size="11" text-anchor="middle">host</text>
-  <text x="277" y="96" font-size="10.5" text-anchor="middle">attL</text>
-  <text x="277" y="108" font-size="10.5" text-anchor="middle">core</text>
-  <text x="577" y="96" font-size="10.5" text-anchor="middle">attR</text>
-  <text x="577" y="108" font-size="10.5" text-anchor="middle">core</text>
-  <text x="430" y="100" font-size="10.5" text-anchor="middle" fill-opacity="0.7">37,662 bp</text>
+  <!-- ============ 1 · the chromosome that carries the element ============ -->
+  <text x="20" y="20" font-size="13" font-weight="600" fill-opacity="0.95">1 &#183; The chromosome that carries the element</text>
 
-  <!-- where the caller put the edges -->
-  <line x1="307" y1="20" x2="307" y2="42" stroke="#d93025" stroke-width="1.8" marker-end="url(#tick)"/>
-  <line x1="547" y1="20" x2="547" y2="42" stroke="#d93025" stroke-width="1.8" marker-end="url(#tick)"/>
-  <text x="312" y="18" font-size="10.5" fill="#d93025">called start, 74 bp inside</text>
-  <text x="542" y="18" font-size="10.5" fill="#d93025" text-anchor="end">called end, 381 bp short</text>
+  <!-- two annotation lanes, so the two edge labels cannot meet -->
+  <text x="306" y="42" font-size="10.5" fill="#d93025">called start &#8212; 74 bp inside the element</text>
+  <line x1="300" y1="46" x2="300" y2="74" stroke="#d93025" stroke-width="1.6" marker-end="url(#tick)"/>
+  <text x="506" y="60" font-size="10.5" fill="#d93025" text-anchor="end">called end &#8212; 381 bp short of it</text>
+  <line x1="512" y1="64" x2="512" y2="74" stroke="#d93025" stroke-width="1.6" marker-end="url(#tick)"/>
 
-  <!-- ROW 2: the construct built at the called edges -->
-  <text x="20" y="168" font-size="13" font-weight="600">2 · &#8220;Empty site&#8221; joined at the called edges &#8212; reads zero in every library</text>
-  <rect x="60"  y="184" width="200" height="30" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  <rect x="260" y="184" width="47"  height="30" fill="#d93025" fill-opacity="0.3" stroke="#d93025" stroke-width="1.5"/>
-  <rect x="307" y="184" width="97"  height="30" fill="#d93025" fill-opacity="0.3" stroke="#d93025" stroke-width="1.5"/>
-  <rect x="404" y="184" width="226" height="30" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  <line x1="307" y1="176" x2="307" y2="222" stroke="currentColor" stroke-width="2.5"/>
-  <text x="160" y="203" font-size="11" text-anchor="middle">host</text>
-  <text x="517" y="203" font-size="11" text-anchor="middle">host</text>
-  <text x="283" y="238" font-size="10.5" text-anchor="middle" fill="#d93025">74 bp</text>
-  <text x="355" y="238" font-size="10.5" text-anchor="middle" fill="#d93025">381 bp</text>
-  <text x="307" y="256" font-size="11" text-anchor="middle" fill="#d93025">455 bp of element sequence, including both cores</text>
-  <text x="313" y="172" font-size="10.5">the join a read must span</text>
+  <rect x="60"  y="76" width="190" height="30" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <rect x="250" y="76" width="28"  height="30" fill="currentColor" fill-opacity="0.75" stroke="currentColor" stroke-width="1.5"/>
+  <rect x="278" y="76" width="304" height="30" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.5"/>
+  <rect x="582" y="76" width="28"  height="30" fill="currentColor" fill-opacity="0.75" stroke="currentColor" stroke-width="1.5"/>
+  <rect x="610" y="76" width="230" height="30" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <path d="M 416 76 l 10 15 l -10 15" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <path d="M 430 76 l 10 15 l -10 15" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <text x="155" y="95" font-size="11" text-anchor="middle">host</text>
+  <text x="340" y="95" font-size="11">element body</text>
+  <text x="725" y="95" font-size="11" text-anchor="middle">host</text>
+  <text x="264" y="122" font-size="10.5" text-anchor="middle">attL core</text>
+  <text x="596" y="122" font-size="10.5" text-anchor="middle">attR core</text>
+  <text x="423" y="124" font-size="10.5" text-anchor="middle" fill-opacity="0.7">37,662 bp</text>
 
-  <!-- ROW 3: the chromosome after excision, and the construct that matches it -->
-  <text x="20" y="312" font-size="13" font-weight="600">3 · The chromosome after excision &#8212; and the core-anchored construct</text>
-  <rect x="60"  y="328" width="200" height="30" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  <rect x="260" y="328" width="34"  height="30" fill="currentColor" fill-opacity="0.75" stroke="currentColor" stroke-width="1.5"/>
-  <rect x="294" y="328" width="226" height="30" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  <text x="160" y="347" font-size="11" text-anchor="middle">host</text>
-  <text x="407" y="347" font-size="11" text-anchor="middle">host</text>
-  <text x="277" y="380" font-size="10.5" text-anchor="middle">one core, 19 bp</text>
-  <text x="277" y="392" font-size="10.5" text-anchor="middle">where the ends rejoined</text>
-  <text x="540" y="347" font-size="11">host &#183; core &#183; host: what a read can match</text>
+  <!-- ============ 2 · the construct built at the called edges ============ -->
+  <text x="20" y="178" font-size="13" font-weight="600" fill-opacity="0.95">2 &#183; &#8220;Empty site&#8221; joined at the called edges &#8212; reads zero in every library</text>
 
-  <!-- legend -->
-  <line x1="60" y1="432" x2="88" y2="432" stroke="currentColor" stroke-width="1.5"/>
-  <text x="96" y="436" font-size="10.5">host sequence</text>
-  <rect x="200" y="424" width="28" height="16" fill="currentColor" fill-opacity="0.75" stroke="currentColor" stroke-width="1.5"/>
-  <text x="236" y="436" font-size="10.5">att core, 19 bp, carried twice by the element and once by each product</text>
-  <rect x="60" y="450" width="28" height="16" fill="#d93025" fill-opacity="0.3" stroke="#d93025" stroke-width="1.5"/>
-  <text x="96" y="462" font-size="10.5">element sequence standing where host sequence belongs</text>
-  <text x="640" y="462" font-size="10.5" fill-opacity="0.7">Lengths not to scale; offsets measured on c99_0002.</text>
+  <rect x="60"  y="200" width="190" height="30" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <rect x="250" y="200" width="28"  height="30" fill="currentColor" fill-opacity="0.75" stroke="#d93025" stroke-width="1.5"/>
+  <rect x="278" y="200" width="22"  height="30" fill="#d93025" fill-opacity="0.28" stroke="#d93025" stroke-width="1.5"/>
+  <rect x="300" y="200" width="70"  height="30" fill="#d93025" fill-opacity="0.28" stroke="#d93025" stroke-width="1.5"/>
+  <rect x="370" y="200" width="28"  height="30" fill="currentColor" fill-opacity="0.75" stroke="#d93025" stroke-width="1.5"/>
+  <rect x="398" y="200" width="230" height="30" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <line x1="300" y1="192" x2="300" y2="238" stroke="currentColor" stroke-width="2.5"/>
+  <text x="155" y="219" font-size="11" text-anchor="middle">host</text>
+  <text x="513" y="219" font-size="11" text-anchor="middle">host</text>
+  <text x="264" y="192" font-size="10.5" text-anchor="middle">attL core</text>
+  <text x="384" y="192" font-size="10.5" text-anchor="middle">attR core</text>
+
+  <!-- the join, labelled below so nothing meets the heading -->
+  <text x="300" y="256" font-size="10.5" text-anchor="middle">the join a read must span</text>
+  <text x="300" y="270" font-size="10.5" text-anchor="middle">&#8212; element body both sides, no core</text>
+  <!-- bracket over the 455 bp -->
+  <path d="M 250 284 v 8 H 398 v -8" fill="none" stroke="#d93025" stroke-width="1.4"/>
+  <text x="324" y="306" font-size="10.5" text-anchor="middle" fill="#d93025">455 bp of element sequence: 74 bp left of the join, 381 bp right</text>
+  <text x="324" y="320" font-size="10.5" text-anchor="middle" fill="#d93025">and both cores stranded at its outer edges</text>
+
+  <!-- ============ 3 · after excision, and the construct that matches ============ -->
+  <text x="20" y="364" font-size="13" font-weight="600" fill-opacity="0.95">3 &#183; The chromosome after excision &#8212; and the core-anchored construct</text>
+
+  <rect x="60"  y="386" width="190" height="30" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <rect x="250" y="386" width="28"  height="30" fill="currentColor" fill-opacity="0.75" stroke="currentColor" stroke-width="1.5"/>
+  <rect x="278" y="386" width="230" height="30" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <text x="155" y="405" font-size="11" text-anchor="middle">host</text>
+  <text x="393" y="405" font-size="11" text-anchor="middle">host</text>
+  <text x="264" y="378" font-size="10.5" text-anchor="middle">one core</text>
+  <text x="264" y="432" font-size="10.5" text-anchor="middle">where the ends rejoined</text>
+  <text x="528" y="405" font-size="11">host &#183; core &#183; host: what a read can match</text>
+
+  <!-- ============ legend ============ -->
+  <line x1="60" y1="474" x2="88" y2="474" stroke="currentColor" stroke-width="1.5"/>
+  <text x="96" y="478" font-size="10.5">host sequence</text>
+  <rect x="230" y="466" width="28" height="16" fill="currentColor" fill-opacity="0.75" stroke="currentColor" stroke-width="1.5"/>
+  <text x="266" y="478" font-size="10.5">att core, 19 bp &#8212; twice in the element, once in each product</text>
+  <rect x="60" y="496" width="28" height="16" fill="#d93025" fill-opacity="0.28" stroke="#d93025" stroke-width="1.5"/>
+  <text x="96" y="508" font-size="10.5">element sequence standing where host sequence belongs</text>
+  <text x="840" y="508" font-size="10.5" text-anchor="end" fill-opacity="0.7">Not to scale; offsets measured on c99_0002.</text>
 </svg>
