@@ -19,7 +19,7 @@ jobs:
         with:
           version: '26.04.0'   # the version the stub test was run with locally
       - run: nextflow run . -profile test,docker -stub -ansi-log false
-      - run: test -s results_test/characterize/catalog_traits.tsv
+      - run: test -s results_test/catalog_traits.tsv
 
   scripts:
     # The trait and selection scripts on small fixtures cut from real outputs.
