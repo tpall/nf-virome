@@ -758,5 +758,57 @@ class ExcisionSummary(unittest.TestCase):
         self.assertEqual(s["excises"], "no")
 
 
+class ScreenCollect(unittest.TestCase):
+    """Collecting per-run screen tables, and calling carriage on breadth."""
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+
+    def collect(self, breadth_rows, sub_rows=None, min_breadth=50.0):
+        bp = write(self.tmp / "a.breadth.tsv",
+                   "run\telement\tbreadth_pct\tmean_depth\n"
+                   + "".join("\t".join(map(str, r)) + "\n" for r in breadth_rows))
+        sp = write(self.tmp / "a.breadth_sub.tsv",
+                   "run\telement\tbreadth_pct\tmean_depth\tsub_pairs\tstride\n"
+                   + "".join("\t".join(map(str, r)) + "\n" for r in (sub_rows or [])))
+        run("screen_collect.py", "--breadth", bp, "--breadth-sub", sp,
+            "--min-breadth", min_breadth, "--prefix", self.tmp / "s")
+
+    def test_carriage_called_on_breadth_not_depth(self):
+        # A short element with one repeated gene gives high mean depth over little of its
+        # length. Breadth says it is not there; depth would have said it was.
+        self.collect([("r1", "e1", "9.0", "180.0"), ("r1", "e2", "88.0", "4.0")])
+        got = {r["element"]: r["carried"] for r in tsv(self.tmp / "s.breadth.tsv")}
+        self.assertEqual(got, {"e1": "no", "e2": "yes"})
+
+    def test_zero_rows_are_kept(self):
+        # An element the sample does not carry stays in the table: a zero is a measurement, and
+        # dropping it makes absence indistinguishable from an element never tried.
+        self.collect([("r1", "e1", "0.0", "0.0")])
+        rows = tsv(self.tmp / "s.breadth.tsv")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["carried"], "no")
+
+    def test_summary_carries_the_denominator(self):
+        self.collect(
+            [("r1", "e1", "90", "5"), ("r1", "e2", "10", "1"),
+             ("r2", "e1", "95", "8"), ("r2", "e2", "70", "3")],
+            [("r1", "e1", "55", "2", "1000", "3"), ("r1", "e2", "4", "0.1", "1000", "3"),
+             ("r2", "e1", "60", "2", "1000", "3"), ("r2", "e2", "30", "1", "1000", "3")])
+        rows = {r["run"]: r for r in tsv(self.tmp / "s.carriage_summary.tsv")}
+        self.assertEqual(rows["r1"]["breadth_carried"], "1")
+        self.assertEqual(rows["r1"]["breadth_elements_tried"], "2")
+        self.assertEqual(rows["r2"]["breadth_carried"], "2")
+        # Subsampled breadth is lower at the same carriage, which is why only it may be set
+        # beside another cohort.
+        self.assertEqual(rows["r2"]["breadth_sub_carried"], "1")
+
+    def test_mismatched_columns_fail_rather_than_merge(self):
+        a = write(self.tmp / "a.tsv", "run\telement\tbreadth_pct\tmean_depth\nr1\te1\t90\t5\n")
+        b = write(self.tmp / "b.tsv", "run\telement\tbreadth\nr2\te1\t90\n")
+        with self.assertRaises(AssertionError):
+            run("screen_collect.py", "--breadth", a, b, "--prefix", self.tmp / "s")
+
+
 if __name__ == "__main__":
     unittest.main()

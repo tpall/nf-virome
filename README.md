@@ -35,112 +35,44 @@ assembly workflow's refined-bin directory, so this entry point chains straight o
 [aftekas](https://github.com/tpall/aftekas) writes `results/binrefine/final_bins`, and its
 GTDB-Tk summary is the `--bin_taxonomy` table.
 
-This is not Stage 1 with a different input. A prophage is defined by a host and a position,
-and three consequences follow.
+A prophage is defined by a host and a position, so this path differs from Stage 1 in four ways.
 
-**Boundaries decide the catalogue, so trimming comes before clustering.** geNomad over-reads
-an element's end by up to 6,708 bp; applying CheckV's host/viral regions cuts the mean
-absolute edge error from 7,593 bp to 2,272 bp, scored against a measured att core. Two genomes
-calling one element with different edges do not reach the alignment fraction a species needs,
-so an untrimmed catalogue splits elements for an annotation reason. In the free-virome path
-CheckV only filters; here its contamination table is applied to the sequence.
+- **CheckV trims before clustering**, because two genomes calling one element with different
+  edges do not reach the alignment fraction a species needs. In the free-virome path CheckV only
+  filters.
+- **Clustering is at 99 %**, not the 95 % species boundary: an element marks one integration
+  event in one host lineage.
+- **`LOCUS_MERGE` groups elements that share a position.** Carriers hold different module
+  combinations there, so one locus can still split across clusters. Report such a locus as
+  `n_samples_union` in `locus_summary.tsv`; the grouping is single-linkage and never replaces
+  the catalogue.
+- **`tier` separates phages from the rest.** `lysogenic` is an integrase with a terminase or a
+  capsid, `likely_lysogenic` one of those halves, `cryptic` none of the five functions.
+  `--recombinase_hmm` widens the recombinase calls with a Pfam scan.
 
-**One locus can still split, and `LOCUS_MERGE` groups it.** Carriers hold different module
-combinations at the same position, so identity stays inside a species while alignment fraction
-does not. Measured on one such locus: 96–99 % identity at 37 % alignment on the shorter
-sequence, which the 85 % species threshold separates into three elements. The cost is
-quantitative — reads from a carrier split across the three references, none reaches a
-detection threshold, and prevalence reads as 0 or 1 genomes where the locus is in 14. Two
-elements join one locus when copies overlap in one genome, or when a pair reaches
-`--locus_min_ani` over at least `--locus_min_af` of the shorter sequence within one host
-species. Grouping is single-linkage, which is right for a position and wrong for a species,
-so `locus_groups.tsv` is an extra grouping to report prevalence over and never replaces the
-catalogue. Report a locus's prevalence as `n_samples_union`, not per element.
-
-**The att core is searched in the genomes, not the catalogue.** attL and attR share a short
-direct repeat, because the core is where recombination cut and rejoined, and excision leaves one
-copy behind in the chromosome. An assay for the empty site therefore has to bracket the core:
-primers placed at a called element edge read zero. The core sits in the host sequence flanking
-the element, which a trimmed element no longer carries, so `ATT_CORE` reads the genomes the bins
-came from. It runs with every `--bins` run and needs no extra input: the genomes are already in
-the pipeline. `--att_window` is 1,200 bp because a called start can sit up to 1,002 bp inside the
-element, and `--att_chance_floor` is 13 bp because two random windows share 8 to 12 bp; shorter
-candidates stay in `att_core_candidates.tsv` flagged rather than dropped, since an element with
-only chance-level repeats is a different statement from one nothing was searched for.
-
-**Most elements are not phages, and `tier` says which.** `lysogenic` is an integrase together
-with a terminase or a capsid; `likely_lysogenic` is one of those halves; `cryptic` is none of
-the five functions — a part of its host's chromosome that cannot excise. Roughly a third of a
-gut catalogue falls in the last class, and keeping it in one column with the rest mixes host
-genome recovery into a phage measurement. `--recombinase_hmm` widens the two recombinase calls
-by a Pfam scan, because PHROGs leaves some unnamed; the union is the right direction for a
-presence claim and the conservative one for an absence claim.
-
-**`--flank_search` lets each element pick its own reference panel.** A panel cannot be chosen by
-counting: one host species holds thousands of strains — 470,418 *E. coli* assemblies, 10,336 of
-them complete — and whether a given strain shares an element's integration site is a property of
-that chromosome, not of its species. So the element's flanking host sequence is the query,
-searched at NCBI against that species' sequence, and the sequences that carry **both** flanks are
-the panel; nothing is downloaded to find that out. The query is cut from outside the att core
-where one was found, because element sequence in the query would select carriers only. A
-one-sided hit is reported but not selected — the gap between the flanks is what says whether the
-element is there. Thresholds apply to the weaker side, and `--max_references_per_element` is
-filled by even spacing down the ranked list rather than from its top — not because the closest
-matches are likelier carriers (measured, they are not: across 50 references of one element the 36
-carriers and the 14 empty sites both ran 99.95–100 %, which follows from the flank being host
-sequence) but because the top of a list where almost everything sits at 100 % is a clonal slice
-rather than a sample of the species. `n_candidates` carries the denominator, so "5 genomes" cannot be read as "5 exist"
-when it was "5 of 300 taken".
-
-One search takes about seven minutes, and an API key does not change that — measured on the same
-query, 6 min 56 s with a key and 6 min 56 s without. The key raises how many *requests* NCBI
-allows, not how long its BLAST queue takes, so a catalogue-wide search is paced by the BLAST URL
-API's own guidance instead: one submission per 10 s, and volumes above ~50 searches run outside
-US business hours. For 112 species that is an off-hours job, not a concurrent one, which is why
-`--flank_forks` stays at 1 unless you have reason to raise it. Set `NCBI_API_KEY` (or
-`NCBI_APIKEY`) anyway: it is correct practice, and it does raise the rate for the E-utilities the
-fetch step uses. The key is forwarded into each task through the environment and never as an
-argument, so it stays out of `.command.sh` and process listings; it goes to NCBI and nowhere
-else. `reference_accessions.txt` is the input to the fetch step, which runs after this one.
+`ATT_CORE` runs with every `--bins` run and needs no extra input. It searches the genomes rather
+than the trimmed catalogue, because the core sits in the host sequence flanking the element.
+Candidates below `--att_chance_floor` (13 bp) stay in `att_core_candidates.tsv` flagged rather
+than dropped.
 
 ![Why an empty-site construct must be anchored on the att core](docs/images/att-core-boundaries.svg)
 
-The caller's edges sit **inside** the att cores, and not by a little. Across the 175 elements
-where a core was found, the left core begins a median 444 bp before the called start and the
-right core ends a median 362 bp past the called end; the two offsets together are under 50 bp for
-none of them and over 1 kb for 45 %, and the figures are floors for the elements whose copy sits
-at the edge of the 1,200 bp search window.
+**`--flank_search` lets each element pick its own reference panel.** The element's flanking host
+sequence is the query, searched at NCBI against that species' sequence, and the sequences
+carrying **both** flanks are the panel; nothing is downloaded to find that out, and
+`reference_accessions.txt` is the input to the fetch step that follows. One search takes minutes
+and NCBI asks for one submission per 10 s, with volumes above ~50 outside US business hours, so
+this is an off-hours job and `--flank_forks` stays at 1. Set `NCBI_API_KEY` (or `NCBI_APIKEY`) in
+the launching shell: it is read from the environment, never passed as an argument, and it raises
+the rate for the fetch step's E-utilities calls.
 
-Joining the two called flanks therefore puts hundreds of bases of element sequence across the
-join a read has to span, and leaves no core at the join at all — the cores are stranded to either
-side of it, while an excised chromosome carries host, one core, host. That construct cannot match
-anything, and the empty site read zero in every library until the boundaries were taken from the
-core instead.
-
-**`--excision_reads` measures whether an element leaves its site.** The genomes say where an
-element sits; only reads say whether it has left, and an integrated copy and a free circular copy
-give the same depth over the same bases. So each element becomes four contigs — `integrated`,
-`empty`, `circular`, `host` — and the counts are of reads spanning a named join, at MAPQ 20 with
-aligned sequence on both sides.
-
-The circle is the direct evidence: its join exists in no chromosome, and unlike the empty site it
-survives lytic induction, where the cell dies and the empty chromosome is never sequenced. It
-carries the att core **once** while the integrated element carries it **twice** — excision
-recombines the two copies, the chromosome keeps one and the circle the other — so a circle built
-without dropping a copy is a sequence that exists nowhere, and a read spanning the real join
-aligns with a core-length deletion instead of counting.
-
-One reference per element by default: against a combined reference the members of a mosaic family
-take each other's reads, and one library's 34 circular reads fell to 3 under a split reference.
-Every library is mapped against every reference, so shortlist with `--excision_elements` unless
-the catalogue is small. A count with no depth inside the element is reported as an artefact and
-excluded from the summary, and `excises` needs more than one library, because a single one cannot
-be told from cross-mapping.
-
-Clustering identity defaults to 99 %, not the 95 % species boundary: an element is used as a
-marker of one integration event in one host lineage, and at 95 % distinct integrations in
-related strains merge.
-
+**`--excision_reads` measures whether an element leaves its site.** Each element becomes four
+contigs — `integrated`, `empty`, `circular`, `host` — and the counts are of reads spanning a
+named join at MAPQ 20. The circle is the direct evidence: its join exists in no chromosome and,
+unlike the empty site, it survives lytic induction. Every library is mapped against every
+element's own reference, so shortlist with `--excision_elements` unless the catalogue is small.
+A count with no depth inside the element is reported as an artefact and excluded, and `excises`
+needs more than one library.
 ## Characterise an existing phage catalogue
 
 CHARACTERIZE also runs on its own, on any phage FASTA, with no samplesheet or reads:

@@ -412,6 +412,46 @@
                     "help_text": "Against a combined reference the members of a mosaic family take each other's reads: one library's 34 circular reads fell to 3 under a split reference, and 383 right junctions against no left ones at 2.5-fold carriage read as relative cross-mapping rather than carriage. Combine only when the reads must be streamed past once."
                 }
             }
+        },
+        "screen": {
+            "title": "Cohort carriage screen",
+            "type": "object",
+            "description": "Screen another cohort's reads for carriage of a known element panel (--screen_runs).",
+            "properties": {
+                "screen_runs": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "CSV: run, fastq_1, fastq_2, base_count. Reads may be local paths or URLs."
+                },
+                "screen_panel": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "FASTA of the elements to screen for, one record each."
+                },
+                "screen_replicon": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "Closed chromosome for the origin-to-terminus depth gradient. Optional."
+                },
+                "screen_ori": {
+                    "type": "string",
+                    "description": "Origin window on the replicon as start-end."
+                },
+                "screen_ter": {
+                    "type": "string",
+                    "description": "Terminus window on the replicon as start-end."
+                },
+                "screen_target_pairs": {
+                    "type": "integer",
+                    "default": 1000000,
+                    "description": "Read pairs for the subsampled breadth table, the only one comparable across cohorts."
+                },
+                "screen_min_breadth": {
+                    "type": "number",
+                    "default": 50,
+                    "description": "Percent of an element covered to call it carried."
+                }
+            }
         }
     },
     "allOf": [
@@ -441,6 +481,9 @@
         },
         {
             "$ref": "#/$defs/excision"
+        },
+        {
+            "$ref": "#/$defs/screen"
         }
     ]
 }

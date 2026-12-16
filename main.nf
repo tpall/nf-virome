@@ -11,6 +11,7 @@ include { SUMMARIZE    } from './subworkflows/summarize'
 include { LIFESTYLE    } from './subworkflows/lifestyle'
 include { CHARACTERIZE } from './subworkflows/characterize'
 include { PROPHAGE     } from './subworkflows/prophage'
+include { SCREEN       } from './subworkflows/screen'
 include { validateParameters } from 'plugin/nf-schema'
 
 // Two entry points: --samplesheet runs the full discovery pipeline (Stages 1-6, plus
@@ -19,19 +20,22 @@ include { validateParameters } from 'plugin/nf-schema'
 workflow {
     validateParameters()   // --help is answered by nf-schema (validation.help in nextflow.config)
 
-    def given = [ samplesheet: params.samplesheet, catalog: params.catalog, bins: params.bins ]
+    def given = [ samplesheet: params.samplesheet, catalog: params.catalog,
+                  bins: params.bins, screen_runs: params.screen_runs ]
                     .findAll { k, v -> v }.keySet()
     if (given.size() > 1) {
-        error "Give exactly one of --samplesheet (full pipeline), --catalog (characterisation only) or --bins (prophages in assembled genomes); got: ${given.join(', ')}"
+        error "Give exactly one of --samplesheet (full pipeline), --catalog (characterisation only), --bins (prophages in assembled genomes) or --screen_runs (carriage of a known panel in another cohort); got: ${given.join(', ')}"
     }
     if (params.catalog) {
         CHARACTERIZE_CATALOG(Channel.value(file(params.catalog, checkIfExists: true)))
     } else if (params.bins) {
         PROPHAGE_BINS()
+    } else if (params.screen_runs) {
+        SCREEN_COHORT()
     } else if (params.samplesheet) {
         VIROME()
     } else {
-        error "Missing input: --samplesheet (CSV with: sample, contigs, reads_1, reads_2, bins_dir, single_end), --catalog (phage FASTA) or --bins (CSV with: sample, bins_dir)"
+        error "Missing input: --samplesheet (CSV with: sample, contigs, reads_1, reads_2, bins_dir, single_end), --catalog (phage FASTA), --bins (CSV with: sample, bins_dir) or --screen_runs (CSV with: run, fastq_1, fastq_2, base_count)"
     }
 }
 
@@ -48,6 +52,39 @@ workflow CHARACTERIZE_CATALOG {
         params.rfam_db     ? file(params.rfam_db,     checkIfExists: true) : null,
         params.characterize_quality,
         params.rfam_chunk_size
+    )
+}
+
+// Carriage of a panel of known elements in a cohort whose reads live in a public archive.
+// The sheet carries a run and its reads; every other column a cohort has -- infant, day of life,
+// case status, day of onset -- stays in that cohort's own sheet and is joined to these tables on
+// read, so the screen holds no second copy of a clinical table to go stale against the first.
+workflow SCREEN_COHORT {
+    main:
+    runs = Channel
+        .fromPath(params.screen_runs, checkIfExists: true)
+        .splitCsv(header: true)
+        .map { row ->
+            if (!row.run || !row.fastq_1) {
+                error "${params.screen_runs}: every row needs run and fastq_1; got ${row}"
+            }
+            // Reads may be local paths or URLs; Nextflow stages either into the task that
+            // measures them, which is what keeps a cohort's reads from outliving their tasks.
+            def r1 = file(row.fastq_1)
+            def r2 = row.fastq_2 ? file(row.fastq_2) : null
+            [ [ id: row.run, single_end: !r2, base_count: (row.base_count ?: 0) as long ],
+              r2 ? [ r1, r2 ] : [ r1 ] ]
+        }
+
+    SCREEN(
+        runs,
+        file(params.screen_panel, checkIfExists: true),
+        params.screen_replicon ? file(params.screen_replicon, checkIfExists: true)
+                               : file("${projectDir}/assets/NO_FILE", checkIfExists: true),
+        params.screen_target_pairs,
+        params.screen_ori,
+        params.screen_ter,
+        params.screen_min_breadth
     )
 }
 

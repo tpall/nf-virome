@@ -1,0 +1,3 @@
+run,fastq_1,fastq_2,base_count
+run_a,assets/test/reads/L1_1.fastq.gz,assets/test/reads/L1_2.fastq.gz,300000
+run_b,assets/test/reads/L2_1.fastq.gz,assets/test/reads/L2_2.fastq.gz,300000
